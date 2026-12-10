@@ -1,0 +1,398 @@
+// Watch Paddock — 前端主程式
+// 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
+// 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
+const APP_V = 2;
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const Q = new URLSearchParams(location.search), DEMO = Q.has('demo');
+const LS_SET = 'wp.settings', LS_DATA = DEMO ? 'wp.demo' : 'wp.data', LS_VIEW = 'wp.view';
+
+const S = {
+  settings: Object.assign({ apiUrl: DEFAULT_API_URL, pass: '' }, JSON.parse(localStorage.getItem(LS_SET) || '{}')),
+  watches: [], events: [], view: 1, cur: null,
+};
+if (!S.settings.apiUrl && DEFAULT_API_URL) S.settings.apiUrl = DEFAULT_API_URL;
+const online = () => !DEMO && !!S.settings.apiUrl;
+
+const I = {
+  sync: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4M12 2v3M19 6l1.5-1.5"/></svg>',
+  wind: '<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17 2v4h4"/></svg>',
+  wear: '<svg class="i" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="3"/><path d="M9 7l1-5h4l1 5M9 17l1 5h4l1-5"/></svg>',
+  set: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  add: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  cam: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/></svg>',
+  x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+const ACTS = [['sync', '對時'], ['wind', '上鍊'], ['wear', '配戴'], ['set', '調時間']];
+const TYPE_NAME = Object.fromEntries(ACTS);
+
+/* ───────── 資料 ───────── */
+const Api = {
+  async post(action, payload = {}) {
+    const res = await fetch(S.settings.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, pass: S.settings.pass || '', ...payload }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || '後端錯誤');
+    return j;
+  },
+  persist() { localStorage.setItem(LS_DATA, JSON.stringify({ watches: S.watches, events: S.events })); },
+  async load() {
+    if (online()) {
+      const j = await this.post('list');
+      S.watches = j.watches || []; S.events = j.events || [];
+    } else {
+      const d = JSON.parse(localStorage.getItem(LS_DATA) || 'null') || (DEMO ? demoData() : { watches: seedWatches(), events: [] });
+      S.watches = d.watches; S.events = d.events; this.persist();
+    }
+  },
+  async saveEvent(ev) {
+    if (online()) await this.post('saveEvent', { event: ev });
+    const i = S.events.findIndex(x => x.id === ev.id);
+    if (i < 0) S.events.push(ev); else S.events[i] = ev;
+    if (!online()) this.persist();
+  },
+  async deleteEvent(id) {
+    if (online()) await this.post('deleteEvent', { id });
+    S.events = S.events.filter(x => x.id !== id);
+    if (!online()) this.persist();
+  },
+  async saveWatch(w, img) {
+    if (online()) {
+      const j = await this.post('saveWatch', { watch: w, data: img ? img.split(',')[1] : undefined, mime: 'image/png' });
+      w = j.watch;
+    } else if (img) w.img = img;
+    const i = S.watches.findIndex(x => x.id === w.id);
+    if (i < 0) S.watches.push(w); else S.watches[i] = w;
+    if (!online()) this.persist();
+    return w;
+  },
+};
+
+function seedWatches() {
+  const now = new Date().toISOString();
+  return [
+    { id: 'spb381', brand: 'SEIKO', model: 'SPB381', series: 'Prospex GMT', caliber: '6R54', ref: 'SPB381J1', pr: 72, specPlus: 25, specMinus: 15, img: 'assets/spb381.png', cx: 511.5, cy: 512, R: 227, style: 'spb', hands: 1, gmtTz: 'America/New_York' },
+    { id: 'prx', brand: 'TISSOT', model: 'PRX', series: 'Classic', caliber: 'Powermatic 80', ref: 'T137.407.11.351.01', pr: 80, img: 'assets/prx.png', cx: 507, cy: 512.5, R: 241, style: 'prx', hands: 1 },
+    { id: 'expedition', brand: 'HAMILTON', model: 'EXPEDITION', series: 'Khaki Field', caliber: 'H-10', ref: 'H70315931', pr: 80, img: 'assets/expedition.png', cx: 496.5, cy: 511.5, R: 300, style: 'ham', hands: 1 },
+    { id: 'srpd53', brand: 'SEIKO', model: '5 SRPD53', series: '5 Sports', caliber: '4R36', ref: 'SRPD53K1', pr: 41, img: 'assets/srpd53.png', cx: 509.5, cy: 514, R: 234, style: 'srpd', hands: 1 },
+  ].map(w => Object.assign({ name: w.brand + ' ' + w.model, createdAt: now, retired: '' }, w));
+}
+function demoData() {
+  const D = 864e5, H = 36e5, now = Date.now(), ev = [];
+  const plan = { spb381: 3.4, prx: 6.8, expedition: -2.1, srpd53: 18.5 };
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  Object.entries(plan).forEach(([id, r], k) => {
+    const t0 = now - (12 - k) * D;
+    ev.push({ id: uid(), watchId: id, type: 'set', at: new Date(t0).toISOString() });
+    for (let d = 1; d <= 11 - k; d++) {
+      const t = t0 + d * D + (rnd() - 0.5) * 4 * H;
+      ev.push({ id: uid(), watchId: id, type: 'sync', at: new Date(t).toISOString(), offset: (r * (t - t0) / D + (rnd() - 0.5) * 0.8).toFixed(1) });
+    }
+  });
+  const pushW = (id, type, hAgo, extra) => ev.push(Object.assign({ id: uid(), watchId: id, type, at: new Date(now - hAgo * H).toISOString() }, extra));
+  pushW('spb381', 'wind', 21); pushW('prx', 'wind', 58); pushW('expedition', 'wear', 26, { hours: 10 }); pushW('srpd53', 'wear', 40, { hours: 8 });
+  pushW('expedition', 'wear', 3, { hours: 3 });
+  return { watches: seedWatches(), events: ev };
+}
+
+/* ───────── 計算 ───────── */
+const live = () => S.watches.filter(w => !(+w.retired));
+const evOf = id => S.events.filter(e => e.watchId === id);
+function withStats(w) { w.stats = Stats.watchStats(evOf(w.id), Date.now(), +w.pr); return w; }
+const sorted = () => live().map(withStats).sort((a, b) => {
+  const ra = a.stats.rate, rb = b.stats.rate;
+  if (ra == null && rb == null) return 0; if (ra == null) return 1; if (rb == null) return -1;
+  return Math.abs(ra) - Math.abs(rb);
+});
+const watchOf = id => S.watches.find(w => w.id === id);
+const modelLine = w => [w.series, w.caliber].filter(Boolean).join(' · ');
+const shortName = w => w.model || w.name;
+const imgSrc = w => w.img || '';
+function bar(w, st = '') {
+  const l = w.stats.left; if (l == null || !+w.pr) return '';
+  const f = l / +w.pr;
+  return `<span class="bar" style="${st}"><i class="${f < 0.3 ? 'low' : ''}" style="width:${Math.round(f * 100)}%"></i></span>`;
+}
+const hrs = l => l == null ? '—' : Math.round(l) + 'h';
+
+/* ───────── 畫面 ───────── */
+function render() {
+  const list = sorted();
+  const G = $('#G');
+  G.innerHTML = '';
+  if (!list.length) G.innerHTML = '<div class="empty">—</div>';
+  list.forEach(w => {
+    const c = document.createElement('div'); c.className = 'card pad';
+    c.innerHTML = `<div class="g"></div><div>
+      <div class="name">${esc(w.name)}</div><div class="model">${esc(modelLine(w))}</div>
+      <div class="big" style="color:${rateColor(w.stats.rate)}">${fmtRate(w.stats.rate)}<span class="sd">s/d</span></div>
+      <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(Date.now()))}</span></div>
+      <div class="row"><span>剩餘動力</span><span>${bar(w)}<span class="v">${hrs(w.stats.left)}</span></span></div></div>`;
+    c.onclick = () => { S.cur = w.id; show(2); };
+    G.appendChild(c); mountGauge($('.g', c), w);
+  });
+  if (!S.cur || !list.find(w => w.id === S.cur)) S.cur = list[0] && list[0].id;
+  const TR = $('#TR'); TR.innerHTML = '';
+  list.forEach(w => {
+    const t = document.createElement('div'); t.className = 'th'; t.dataset.id = w.id;
+    t.innerHTML = `<div class="g"></div><div class="n">${esc(shortName(w))}</div>`;
+    t.onclick = () => { S.cur = w.id; renderOne(); };
+    TR.appendChild(t); mountGauge($('.g', t), w, { numbers: false, readout: true });
+  });
+  renderOne();
+}
+function renderOne() {
+  const w = watchOf(S.cur);
+  if (!w) { $('#GM').innerHTML = ''; $('#SL').innerHTML = ''; $('#SR').innerHTML = ''; return; }
+  withStats(w);
+  const st = w.stats;
+  mountGauge($('#GM'), w);
+  $('#SL').innerHTML = `<div><div class="wname" id="wname">${esc(w.name)}</div><div class="model">${esc(modelLine(w))}</div></div>
+    <div><div class="lab">日差</div><div class="huge" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}<span class="unit">s/d</span></div>
+      ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(st.rate7)}</span></div>` : ''}</div>
+    <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(Date.now()))}</div></div>`;
+  $('#SR').innerHTML = `<div><div class="lab">剩餘動力</div><div class="huge num">${st.left == null ? '—' : Math.round(st.left)}<span class="unit">h</span></div></div>
+    <div>${bar(w, 'width:140px;height:6px')}</div>
+    <div><div class="lab">動力儲存</div><div class="mid num">${+w.pr || '—'}<span class="unit">h</span></div></div>`;
+  $('#wname').onclick = () => openWatch(w.id);
+  document.querySelectorAll('.th').forEach(t => t.classList.toggle('on', t.dataset.id === S.cur));
+}
+function show(v) {
+  S.view = v;
+  $('#V1').classList.toggle('on', v === 1); $('#V2').classList.toggle('on', v === 2);
+  $('#B1').classList.toggle('on', v === 1); $('#B2').classList.toggle('on', v === 2);
+  if (v === 2) renderOne();
+  localStorage.setItem(LS_VIEW, v);
+}
+function renderDock() {
+  $('#dock').innerHTML = ACTS.map(([k, t], i) => `<button class="${i ? '' : 'pri'}" data-k="${k}">${I[k]}${t}</button>`).join('') +
+    `<div class="sep"></div><button data-k="add">${I.add}新增錶</button>`;
+  document.querySelectorAll('#dock button').forEach(b => b.onclick = () => b.dataset.k === 'add' ? openEditWatch() : openRecord(b.dataset.k));
+}
+
+/* ───────── 視窗 ───────── */
+function openSheet(html) { $('#sheet').innerHTML = html; $('#dim').classList.add('show'); $('#sheet').scrollTop = 0; }
+function closeSheet() { $('#dim').classList.remove('show'); $('#sheet').innerHTML = ''; }
+$('#dim').addEventListener('click', e => { if (e.target.id === 'dim') closeSheet(); });
+let toastT;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), err ? 4000 : 1800); }
+const head = (t, en) => `<div class="sh-h"><span class="t ${en ? 'en' : ''}">${esc(t)}</span><button class="x" id="cls">${I.x}</button></div>`;
+const bindClose = () => { $('#cls').onclick = closeSheet; };
+const pad2 = n => String(n).padStart(2, '0');
+const localInput = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+function fmtWhen(iso) { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function ago(ms) { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' 分鐘前' : h < 48 ? Math.round(h) + ' 小時前' : Math.round(h / 24) + ' 天前'; }
+
+// 預先選好的錶：單錶畫面＝正在看的；總覽＝最後一筆配戴的錶，沒有就最近有紀錄的
+function defaultWatch() {
+  if (S.view === 2 && watchOf(S.cur)) return S.cur;
+  const ids = new Set(live().map(w => w.id));
+  const evs = S.events.filter(e => ids.has(e.watchId)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const wear = evs.find(e => e.type === 'wear');
+  return (wear || evs[0] || {}).watchId || (sorted()[0] || {}).id;
+}
+
+function openRecord(type, wid) {
+  if (!live().length) { openEditWatch(); return; }
+  let sel = wid || defaultWatch();
+  const draw = () => {
+    const chips = `<div class="chips">${sorted().map(w => `<div class="chip ${w.id === sel ? 'on' : ''}" data-id="${w.id}">${w.img ? `<img src="${esc(imgSrc(w))}" alt="">` : '<div class="ph0"></div>'}<span>${esc(shortName(w))}</span></div>`).join('')}</div>`;
+    const tabs = `<div class="tabs">${ACTS.map(([k, t]) => `<button class="${k === type ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>`;
+    openSheet(head('記錄') + chips + tabs + `<div id="body"></div>`);
+    bindClose();
+    document.querySelectorAll('.chip').forEach(c => c.onclick = () => { sel = c.dataset.id; draw(); });
+    document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { type = b.dataset.k; draw(); });
+    ({ sync: bodySync, wind: bodyWind, wear: bodyWear, set: bodySet })[type](sel);
+  };
+  draw();
+}
+
+function bodySync(wid) {
+  const w = withStats(watchOf(wid));
+  // 預填：推算錶上時間的下一個整分（離整分不到 8 秒就再下一分）
+  const est = new Date(Date.now() + (w.stats.offsetAt(Date.now()) || 0) * 1000 + 8000);
+  est.setSeconds(0, 0); est.setMinutes(est.getMinutes() + 1);
+  $('#body').innerHTML = `<div class="lbl" style="text-align:center">錶上時間</div>
+    <div class="tin"><input id="hh" inputmode="numeric" maxlength="2" value="${pad2(est.getHours())}"><span class="col">:</span><input id="mm" inputmode="numeric" maxlength="2" value="${pad2(est.getMinutes())}"><span class="col">:</span><div class="box">00</div></div>
+    <div class="phone">手機 <span id="phc"></span></div>
+    <button class="tap" id="tap">秒針到 12</button>`;
+  ['#hh', '#mm'].forEach(s => { const el = $(s); el.onfocus = () => el.select(); el.oninput = () => { el.value = el.value.replace(/\D/g, ''); if (s === '#hh' && el.value.length === 2) $('#mm').focus(); }; });
+  const pc = $('#phc');
+  const tick = () => { if (!document.body.contains(pc)) return; const d = new Date(); pc.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${Math.floor(d.getMilliseconds() / 100)}`; requestAnimationFrame(tick); };
+  tick();
+  $('#tap').addEventListener('pointerdown', e => {
+    const tapMs = Date.now();
+    e.preventDefault();
+    const hh = +$('#hh').value, mm = +$('#mm').value;
+    if (!($('#hh').value !== '' && hh >= 0 && hh <= 23 && $('#mm').value !== '' && mm >= 0 && mm <= 59)) { toast('時間不對', true); return; }
+    if (navigator.vibrate) navigator.vibrate(15);
+    showResult(wid, tapMs, `${pad2(hh)}:${pad2(mm)}:00`, Stats.offsetFromTap(tapMs, hh, mm));
+  });
+}
+function showResult(wid, tapMs, watchTime, offset) {
+  const w = watchOf(wid);
+  const pv = Stats.previewSync(evOf(wid), tapMs, offset);
+  let reset = false;
+  openSheet(head(w.name, true) + `<div class="res"><div class="k">目前偏差</div><div class="v">${fmtOffset(offset)}</div></div>
+    ${pv.prev ? `<div class="kv"><span>上次對時</span><b>${ago(tapMs - pv.prev.t)}　${fmtOffset(pv.prev.o)}</b></div>` : ''}
+    ${pv.rate != null ? `<div class="kv"><span>這段日差</span><b style="color:${rateColor(pv.rate)}">${fmtRate(pv.rate)} s/d</b></div>` : ''}
+    <div class="tog" id="tg"><span>已把錶調準</span><span class="sw" id="sw"></span></div>
+    <div class="btns"><button class="btn" id="again">重測</button><button class="btn pri" id="save">儲存</button></div>`);
+  bindClose();
+  $('#tg').onclick = () => { reset = !reset; $('#sw').classList.toggle('on', reset); };
+  $('#again').onclick = () => openRecord('sync', wid);
+  $('#save').onclick = () => save($('#save'), { id: uid(), watchId: wid, type: 'sync', at: new Date(tapMs).toISOString(), watchTime, offset: offset.toFixed(1), reset: reset ? '1' : '' });
+}
+async function save(btn, ev) {
+  btn.disabled = true; btn.textContent = '儲存中';
+  try { await Api.saveEvent(ev); closeSheet(); render(); toast('已記錄'); }
+  catch (e) { btn.disabled = false; btn.textContent = '儲存'; toast(e.message, true); }
+}
+const timeField = (id, label, ms) => `<div class="f full"><div class="lbl">${label}</div><input type="datetime-local" id="${id}" value="${localInput(ms)}"></div>`;
+const readTime = id => { const v = $('#' + id).value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; };
+function bodyWind(wid) {
+  $('#body').innerHTML = `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
+    <div class="f full"><div class="lbl">圈數</div><input id="turns" inputmode="numeric" placeholder="40"></div></div>
+    <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
+  $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
+    save($('#save'), { id: uid(), watchId: wid, type: 'wind', at: new Date(t).toISOString(), turns: $('#turns').value.replace(/\D/g, '') }); };
+}
+function bodyWear(wid) {
+  const now = Date.now(), d = new Date(now); d.setHours(8, 0, 0, 0);
+  const start = d.getTime() < now - 36e5 ? d.getTime() : now - 36e5;
+  $('#body').innerHTML = `<div class="fg">${timeField('t', '開始戴', start)}
+    <div class="f full"><div class="lbl">戴了幾小時</div><input id="hrs" inputmode="decimal" value="${Math.max(1, Math.round((now - start) / 36e5))}"></div></div>
+    <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
+  $('#save').onclick = () => { const t = readTime('t'), h = parseFloat($('#hrs').value);
+    if (t == null || !(h > 0 && h <= 72)) return toast('時間或時數不對', true);
+    save($('#save'), { id: uid(), watchId: wid, type: 'wear', at: new Date(t).toISOString(), hours: String(h) }); };
+}
+function bodySet(wid) {
+  $('#body').innerHTML = `<div class="fg">${timeField('t', '調準的時間', Date.now())}</div>
+    <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
+  $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
+    save($('#save'), { id: uid(), watchId: wid, type: 'set', at: new Date(t).toISOString() }); };
+}
+
+// 單錶畫面點錶名：這隻錶的紀錄（可刪）＋編輯
+function openWatch(wid) {
+  const w = watchOf(wid);
+  const evs = evOf(wid).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const detail = e => e.type === 'sync' ? fmtOffset(+e.offset) + (e.reset === '1' ? ' ↺' : '') : e.type === 'wear' ? e.hours + 'h' : e.type === 'wind' ? (e.turns ? e.turns + ' 圈' : '') : '';
+  openSheet(head(w.name, true) + `<div class="hist">${evs.map(e => `<div class="hi"><div><div class="ty">${TYPE_NAME[e.type] || e.type}</div><div class="d">${fmtWhen(e.at)}</div></div><b>${esc(detail(e))}</b><button class="del" data-id="${e.id}">${I.x}</button></div>`).join('') || '<div class="hi"><span class="d">—</span></div>'}</div>
+    <div class="btns"><button class="btn" id="edit">編輯錶款資料</button></div>`);
+  bindClose();
+  $('#edit').onclick = () => openEditWatch(wid);
+  document.querySelectorAll('.hi .del').forEach(b => b.onclick = async () => {
+    const e = evs.find(x => x.id === b.dataset.id);
+    if (!confirm(`刪除 ${fmtWhen(e.at)} 的${TYPE_NAME[e.type]}紀錄？`)) return;
+    try { await Api.deleteEvent(e.id); render(); openWatch(wid); } catch (err) { toast(err.message, true); }
+  });
+}
+
+// 新增／編輯錶款
+function openEditWatch(wid) {
+  const w = wid ? Object.assign({}, watchOf(wid)) : { id: uid(), style: 'baton', hands: 1, cx: 512, cy: 512, R: 230 };
+  let img = null;
+  const f = (id, label, val, ph, cls = '', mode = '') => `<div class="f ${cls}"><div class="lbl">${label}</div><input id="${id}" value="${esc(val || '')}" placeholder="${ph}" ${mode ? `inputmode="${mode}"` : ''}></div>`;
+  openSheet(head(wid ? '編輯錶款' : '新增錶') + `
+    <label class="photo" id="photo">${w.img ? `<img src="${esc(imgSrc(w))}" alt="">` : I.cam}<input type="file" accept="image/*" id="file"></label>
+    <div class="fg">${f('brand', '品牌', w.brand, 'SEIKO')}${f('model', '型號', w.model, 'SPB143')}
+      ${f('series', '系列', w.series, 'Prospex')}${f('caliber', '機芯', w.caliber, '6R35')}
+      ${f('pr', '動力儲存（小時）', w.pr, '70', '', 'numeric')}
+      <div class="f"><div class="lbl">官方精準度（s/d）</div><div class="pm">+<input id="sp" value="${esc(w.specPlus || '')}" inputmode="numeric" placeholder="25">−<input id="sm" value="${esc(w.specMinus || '')}" inputmode="numeric" placeholder="15"></div></div>
+      <div class="f full"><div class="lbl">購入日期</div><input type="date" id="pur" value="${esc(w.purchase || '')}"></div></div>
+    <div class="tog" id="tg" style="margin-top:14px"><span>畫指針</span><span class="sw ${+w.hands ? 'on' : ''}" id="sw"></span></div>
+    <div class="btns">${wid ? '<button class="btn warn" id="ret">移除</button>' : ''}<button class="btn pri" id="save">儲存</button></div>`);
+  bindClose();
+  $('#tg').onclick = () => { w.hands = +w.hands ? 0 : 1; $('#sw').classList.toggle('on', !!w.hands); };
+  const onFile = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { img = await prepImage(file); $('#photo').innerHTML = `<img src="${img}" alt=""><input type="file" accept="image/*" id="file">`; $('#file').onchange = onFile; }
+    catch (err) { toast('讀不到這張圖', true); }
+  };
+  $('#file').onchange = onFile;
+  const doSave = async (btn, extra) => {
+    const v = id => $('#' + id).value.trim();
+    Object.assign(w, { brand: v('brand').toUpperCase(), model: v('model').toUpperCase(), series: v('series'), caliber: v('caliber'),
+      pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur') }, extra || {});
+    w.name = [w.brand, w.model].filter(Boolean).join(' ');
+    if (!w.name) return toast('請填品牌或型號', true);
+    delete w.stats;
+    btn.disabled = true;
+    try { const s = await Api.saveWatch(w, img); closeSheet(); if (!wid) { S.cur = s.id; } render(); toast(extra ? '已移除' : '已儲存'); }
+    catch (err) { btn.disabled = false; toast(err.message, true); }
+  };
+  $('#save').onclick = () => doSave($('#save'));
+  if (wid) $('#ret').onclick = () => { if (confirm(`把 ${w.name} 從錶盒移除？紀錄會保留。`)) doSave($('#ret'), { retired: '1' }); };
+}
+
+// 錶圖：縮成 800 見方 PNG，把照片四周的黑底去掉（從邊緣往內找接近黑色的連續區域）
+function prepImage(file) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => {
+      const N = 800, c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d'), s = Math.min(im.width, im.height);
+      g.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, N, N);
+      const d = g.getImageData(0, 0, N, N), p = d.data, seen = new Uint8Array(N * N), stack = [];
+      const dark = i => Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) < 26;
+      for (let i = 0; i < N; i++) [i, (N - 1) * N + i, i * N, i * N + N - 1].forEach(k => { if (dark(k)) { seen[k] = 1; stack.push(k); } });
+      if (stack.length > N * 2) {   // 四周大多是黑底才去背
+        while (stack.length) {
+          const k = stack.pop(), x = k % N, y = (k / N) | 0;
+          p[k * 4 + 3] = 0;
+          [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].forEach(([a, b]) => { if (a >= 0 && b >= 0 && a < N && b < N) { const j = b * N + a; if (!seen[j] && dark(j)) { seen[j] = 1; stack.push(j); } } });
+        }
+        g.putImageData(d, 0, 0);
+      }
+      resolve(c.toDataURL('image/png'));
+      URL.revokeObjectURL(im.src);
+    };
+    im.onerror = reject;
+    im.src = URL.createObjectURL(file);
+  });
+}
+
+// 設定（點標題）：後端網址、通關密碼
+function openSettings() {
+  openSheet(head('設定') + `<div class="fg">
+    <div class="f full"><div class="lbl">後端網址</div><input id="api" value="${esc(S.settings.apiUrl)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <div class="f full"><div class="lbl">通關密碼</div><input id="pass" type="password" value="${esc(S.settings.pass)}"></div></div>
+    <div class="btns"><button class="btn pri" id="save">儲存</button></div>`);
+  bindClose();
+  $('#save').onclick = async () => {
+    S.settings.apiUrl = $('#api').value.trim(); S.settings.pass = $('#pass').value;
+    localStorage.setItem(LS_SET, JSON.stringify(S.settings));
+    closeSheet(); await boot();
+  };
+}
+
+/* ───────── 啟動 ───────── */
+async function boot() {
+  try { await Api.load(); }
+  catch (e) {
+    toast(e.message, true);
+    if (/密碼/.test(e.message)) openSettings();
+  }
+  render();
+  if (online() && !S.settings.pass) openSettings();
+}
+$('#B1').onclick = () => show(1);
+$('#B2').onclick = () => show(2);
+$('#brand').onclick = openSettings;
+renderDock();
+show(+(Q.get('v') || localStorage.getItem(LS_VIEW) || 1));
+boot().then(() => {
+  show(S.view);
+  const sh = Q.get('sheet');   // 預覽截圖用
+  if (sh === 'sync' || sh === 'wind' || sh === 'wear' || sh === 'set') openRecord(sh, Q.get('w') || undefined);
+  if (sh === 'add') openEditWatch();
+  if (sh === 'watch') openWatch(Q.get('w') || S.cur);
+});
+tickHands(id => S.watches.find(w => w.id === id));
+// 回到 App 時更新（每分鐘也重算一次，讓偏差、剩餘動力跟著走）
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dim').classList.contains('show')) { if (online()) boot(); else render(); } });
+setInterval(() => { if (!$('#dim').classList.contains('show')) render(); }, 60000);

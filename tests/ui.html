@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8"><body><pre id="out">running</pre>
+<iframe id="f" style="width:1440px;height:900px"></iframe>
+<script>
+const out = [], log = (ok, m) => out.push((ok ? 'ok   ' : 'FAIL ') + m);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const f = document.getElementById('f');
+  f.src = '../index.html?demo=1&v=1&fresh=' + Date.now();
+  await new Promise(r => f.onload = r); await wait(800);
+  const W = f.contentWindow, D = f.contentDocument, $ = s => D.querySelector(s);
+  try {
+    W.localStorage.removeItem('wp.demo'); W.location.reload(); await new Promise(r => f.onload = r); await wait(800);
+    const W2 = f.contentWindow, D2 = f.contentDocument, q = s => D2.querySelector(s), qa = s => [...D2.querySelectorAll(s)];
+    W2.confirm = () => true;
+    const S = W2.eval('S');
+    log(S.watches.length === 4, '4 隻錶載入');
+    const names = qa('#G .name').map(e => e.textContent);
+    log(names.join('|') === 'HAMILTON EXPEDITION|SEIKO SPB381|TISSOT PRX|SEIKO 5 SRPD53', '總覽依精準度排序：' + names.join(' > '));
+    const rates = qa('#G .big').map(e => e.firstChild.textContent);
+    log(rates.length === 4 && rates.every(r => /^[+−]\d+\.\d$/.test(r)), '日差顯示 ' + rates.join(' '));
+    // 對時
+    qa('#dock button')[0].click(); await wait(100);
+    log(!!q('#dim.show') && !!q('#tap'), '底部「對時」開啟記錄畫面');
+    const pre = q('.chip.on span').textContent;
+    log(pre === 'EXPEDITION', '總覽預選最後配戴的錶：' + pre);
+    qa('.chip')[1].click(); await wait(50);
+    log(q('.chip.on span').textContent === 'SPB381', '點選換錶');
+    const now = new Date(); q('#hh').value = String(now.getHours()); q('#mm').value = String(now.getMinutes());
+    q('#tap').dispatchEvent(new W2.PointerEvent('pointerdown', { bubbles: true })); await wait(50);
+    const off = q('.res .v') && q('.res .v').textContent;
+    log(!!off, '按下後顯示偏差 ' + off);
+    log(D2.body.textContent.includes('上次對時') && D2.body.textContent.includes('這段日差'), '顯示上次對時與這段日差');
+    const n0 = S.events.length;
+    q('#tg').click(); q('#save').click(); await wait(200);
+    const last = S.events[S.events.length - 1];
+    log(S.events.length === n0 + 1 && last.type === 'sync' && last.watchId === 'spb381' && last.reset === '1', '儲存對時（含已調準）');
+    log(JSON.parse(W2.localStorage.getItem('wp.demo')).events.length === n0 + 1, '寫入本機儲存');
+    const spbOff = W2.eval('withStats')(W2.eval('watchOf')('spb381')).stats.offsetAt(Date.now());
+    log(Math.abs(spbOff) < 1, '調準後目前偏差歸零附近：' + spbOff.toFixed(2));
+    // 單錶畫面預選
+    q('#B2').click(); qa('.th')[3].click(); await wait(50);
+    qa('#dock button')[1].click(); await wait(50);
+    log(q('.chip.on span').textContent === shortOf(W2, W2.eval('S').cur) && q('.tabs .on').textContent === '上鍊', '單錶畫面預選正在看的錶、上鍊分頁');
+    q('#turns').value = '30'; q('#save').click(); await wait(150);
+    log(S.events[S.events.length - 1].type === 'wind' && S.events[S.events.length - 1].turns === '30', '儲存上鍊');
+    qa('#dock button')[2].click(); await wait(50); q('#hrs').value = '5'; q('#save').click(); await wait(150);
+    log(S.events[S.events.length - 1].type === 'wear' && S.events[S.events.length - 1].hours === '5', '儲存配戴');
+    qa('#dock button')[3].click(); await wait(50); q('#save').click(); await wait(150);
+    log(S.events[S.events.length - 1].type === 'set', '儲存調時間');
+    // 紀錄列表＋刪除
+    q('#wname').click(); await wait(50);
+    const rows = qa('.hi .del').length, n1 = S.events.length;
+    q('.hi .del').click(); await wait(150);
+    log(rows > 0 && S.events.length === n1 - 1, '刪除一筆紀錄');
+    q('#cls').click();
+    // 新增錶
+    qa('#dock button')[4].click(); await wait(50);
+    q('#brand').value = 'seiko'; q('#model').value = 'spb143'; q('#series').value = 'Prospex'; q('#caliber').value = '6R35'; q('#pr').value = '70';
+    q('#save').click(); await wait(200);
+    const nw = S.watches.find(w => w.model === 'SPB143');
+    log(!!nw && nw.name === 'SEIKO SPB143' && qa('#G .card').length === 5, '新增錶後出現在總覽（共 ' + qa('#G .card').length + ' 張）');
+    log(qa('#G .name').pop().textContent === 'SEIKO SPB143', '沒有紀錄的錶排最後');
+    // 移除
+    W2.openEditWatch(nw.id); await wait(50); q('#ret').click(); await wait(200);
+    log(qa('#G .card').length === 4, '移除錶');
+  } catch (e) { log(false, 'exception ' + e.message + '\n' + e.stack); }
+  document.getElementById('out').textContent = out.join('\n');
+  document.title = 'done';
+})();
+function shortOf(W, id) { const w = W.eval('watchOf')(id); return w.model; }
+</script>

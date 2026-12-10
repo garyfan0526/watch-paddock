@@ -1,0 +1,120 @@
+# Watch Paddock — 機械錶精準度紀錄 App 規劃書
+
+> 狀態：第一階段程式完成、本機測過，待部署（2026-12-10）。操作與部署見 `README.md`。名稱定案 **Watch Paddock**（賽車圍場＝錶款收藏）。資料夾 `watch-paddock`；GitHub repo 預定 `watch-paddock`。
+
+## 1. 目標
+- 4 隻（以後會再增加）機械錶的走時紀錄：對時量測、配戴、上鍊、調時間。
+- 首頁做成**賽車儀表板風格**，每隻錶用 AI 生成的錶款外觀圖當儀表，一眼看出每隻錶的日差。
+- 網頁＋iPhone（加入主畫面，全螢幕使用）。
+
+## 2. 架構（沿用 GT7 戰績簿／鹿角蕨）
+| 層 | 做法 |
+|---|---|
+| 前端 | GitHub Pages（garyfan0526），iPhone 加入主畫面 |
+| 後端 | Apps Script（beeckham03） |
+| 資料 | Google Sheet：錶款表、事件表 |
+| 權限 | 通關密碼（讀寫都要） |
+
+慣例：改 UI 先做 `_preview/` 多版本預覽讓 Gary 選；改前端遞增 `?v=N`；不用 emoji；署名放頁面右下角。
+
+## 3. 目前錶款（規格已上網查證）
+| # | 錶款 | 型號 | 機芯 | 動力儲存 | 官方精度 | 來源 |
+|---|---|---|---|---|---|---|
+| 1 | Seiko Prospex 1968 Heritage Diver's GMT | SPB381J1 | 6R54 | 約 72 小時 | +25 ~ −15 秒/天 | Seiko 官網 |
+| 2 | Tissot PRX Powermatic 80（40mm） | T137.407.11.351.01 | Powermatic 80（3 Hz，Nivachron 游絲） | 最長 80 小時 | 官網未標示 | Tissot 官網 |
+| 3 | Hamilton Khaki Field Expedition Auto 41mm 黑面 | H70315931 | H-10（Nivachron 游絲） | 80 小時 | 官網未標示 | Hamilton 官網 |
+| 4 | Seiko 5 Sports（SKX 系列）百事圈 | SRPD53K1 | 4R36 | 約 41 小時 | 官網未標示 | Seiko 台灣官網 |
+
+- Hamilton：Gary 確認型號 H70315931（黑面、41mm、指南針設計、100m 防水）。先前給的 H6000001571 是另一款的錶帶型號。
+- 錶盤外觀（生圖用）：SPB381 綠面＋綠陶瓷圈＋金色 GMT 針；PRX 冰藍漸層面（外緣較深）；SRPD53 藍面＋紅藍百事圈；Expedition 黑面。
+- 官網未標示精度的錶款，App 裡先留白，由實測數據決定。
+
+## 4. 量測方法
+1. 選錶 → 輸入錶上的「時:分」。
+2. 秒針走到 12 的瞬間按「對時」，App 以手機時間（自動網路校時）為標準算偏差（約 ±0.3 秒）。
+3. **調整時間**事件會把紀錄切段；日差只在同一段內計算。
+4. 日差 = 同段偏差變化 ÷ 經過天數；總體日差 = 各段依時間長短加權平均；另顯示最近 7 天。
+5. 偏差顯示「分＋秒」，例如 +1:12。
+
+## 5. 事件類型
+| 事件 | 欄位 |
+|---|---|
+| 對時量測 | 錶、時間戳、錶上時間、偏差（秒） |
+| 調整時間 | 錶、時間戳（開新段） |
+| 配戴 | 錶、開始、結束（或時數） |
+| 手動上鍊 | 錶、時間、圈數（選填） |
+| 放置姿勢 | 錶、開始、姿勢（面朝上／錶冠朝下等） |
+| 錶款資料 | 名稱、型號、機芯、動力儲存、官方精度、購買日、保固到期、上次保養、AI 錶款圖 |
+
+## 6. 視覺風格（2026-12-10 定案）
+- **風格 2「胡桃木工作台」**：木紋背景、深色皮墊卡片＋虛線縫線、黃銅色（#e3bf7f）、Playfair Display＋Noto Serif TC。預覽：`_preview/styles.html?s=2`。
+- 否決：賽車／科技感（發光色帶、Orbitron）。
+- 錶圖已去黑底（`assets/*.png` 透明背景），指針由程式畫。
+- 錶款副標題格式統一為「系列 · 機芯」：Prospex GMT · 6R54／Classic · Powermatic 80／Khaki Field · H-10／5 Sports · 4R36。
+- 排版（2026-12-10 定案）：首頁右上角「總覽／單錶」切換，記住上次選擇。
+  - 總覽：橫向卡片 2×2（手機一列一張），**依精準度排序，日差絕對值最小的排最前**；點卡片進單錶。
+  - 單錶：主角大錶居中，左邊日差／目前偏差，右邊剩餘動力／動力儲存，下方托盤縮圖切換（托盤順序同總覽）。
+  - 手機版：時間在標題右邊，總覽／單錶切換鈕在第二行左右拉滿（12/10 選 A）。
+  - 預覽：`_preview/home.html?v=1`／`?v=2`。
+- 按鈕（12/10 定案）：**底部工具列** 對時／上鍊／配戴／調時間｜新增錶；總覽時預選最後配戴的錶，單錶時預選正在看的錶。
+
+## 6-1. 首頁儀表板構想（原始）
+- 每隻錶一個「儀表」，用 Gary 以 AI 生成的錶款正面圖當錶盤。
+- 錶圈外加一圈弧形刻度當**日差表**（例如 −30 ~ +30 秒/天，指針指在實測值）。
+- 另一個小弧形當**油表**＝剩餘動力儲存（從最後一次上鍊或配戴推算）。
+- 數位讀數：日差、目前偏差、最近配戴。顏色分級：綠 ±10 以內、黃 ±20 以內、紅超過。
+- 圖片規格建議：正面直視、置中、正方形、深色或透明背景、四隻錶光線角度一致、**不要指針**（App 自己畫即時指針）。
+
+## 7. 建議功能（全部記下，分階段做）
+**實用**
+1. 停錶預估：最後上鍊或配戴時間＋動力儲存 → 剩餘時間，快停了就標示。
+2. 異常提醒：日差突然暴增，例如 +5 變 +60 → 提示可能磁化，建議消磁。
+3. 放置姿勢分析：記錄晚上脫錶的姿勢，統計哪個姿勢偏快或偏慢，用來抵消誤差。
+4. 保養與保固提醒：購買日、保固到期、保養週期。
+
+**好玩**
+5. 配戴日曆熱度圖：哪隻最常戴、哪隻被冷落。
+6. 輪戴建議：放太久快停或很久沒戴的錶，提醒今天戴。
+7. 拍照對時（後期）：拍錶面由 Gemini 讀時間＋照片時間戳，準度要實測。
+
+## 8. 分階段
+| 階段 | 內容 |
+|---|---|
+| 一 | 錶款管理、對時量測、調時間、日差計算、儀表板首頁 |
+| 二 | 配戴／上鍊紀錄、停錶預估、走勢圖、配戴日曆 |
+| 三 | 異常／保養提醒、放置姿勢分析、拍照 AI 對時 |
+
+## 9. 名稱
+定案：**Watch Paddock**（2026-12-10，Gary 選）。規則是 Watch 開頭再接一個英文字。
+
+## 10. 錶款圖生成提示詞
+做法：把自己拍的錶面照片當參考圖一起上傳，再貼提示詞，外觀最準。四張共用同一段「共同規格」。
+
+**共同規格（每張都接在最後）**
+```
+Photorealistic studio product shot. Perfectly front-facing, straight top-down view of the watch head only: case, bezel, crown and lugs, with the strap or bracelet cut off right at the lugs. Watch centered and filling about 80% of the frame. Square 1:1, 2048x2048. Pure black background (#000000). Soft, even studio lighting from the upper left, no glare or reflections on the crystal. IMPORTANT: remove all hands from the dial (no hour, minute, second or GMT hand); keep every index, marker, number, logo and date window. Sharp focus, high detail, no text added, no props, no shadow on the background.
+```
+
+**1. Seiko SPB381**
+```
+Seiko Prospex SPB381 dive watch, 42mm polished and brushed stainless steel case with crown at 4 o'clock, green ceramic unidirectional bezel insert with white 60-minute dive scale numerals and a lumed triangle at 12, glossy dark green sunburst dial, applied round and rectangular lume-filled indices, double index at 12, inner rehaut ring with a 24-hour scale, date window at 4:30, small gold "GMT" text on the dial.
+```
+
+**2. Tissot PRX Powermatic 80 (40mm)**
+```
+Tissot PRX Powermatic 80 40mm, 1970s-style integrated stainless steel case with a flat brushed tonneau-shaped bezel and polished edges, ice-blue gradient dial that is lighter in the center and deepens toward the edge, applied polished baton hour markers with lume, date window at 3 o'clock, TISSOT logo under 12.
+```
+
+**3. Hamilton Khaki Field Expedition Auto 41mm (H70315931)**
+```
+Hamilton Khaki Field Expedition Auto 41mm field watch, brushed stainless steel case with screw-down crown, matte black dial with white luminous markers and compass-style design, HAMILTON logo under 12, rugged outdoor explorer look.
+```
+
+**4. Seiko 5 Sports SRPD53K1**
+```
+Seiko 5 Sports SRPD53 dive-style watch, 42.5mm stainless steel case with crown at 4 o'clock, unidirectional bezel with a red and blue "Pepsi" aluminum insert and white numerals, blue dial with applied lume-filled indices, day-date window at 3 o'clock, SEIKO logo and "5" emblem.
+```
+
+生成後檢查：指針有沒有真的拿掉、錶面文字有沒有變形、四張大小位置是否一致。Expedition 的錶面細節以 Gary 上傳的實拍照為準。
+
+<div align="right">Generated by Gary Fan</div>

@@ -1,0 +1,5 @@
+_preview/
+Gemini_Generated_Image_*
+assets/*.jpg
+tests/*.png
+.claude/
