@@ -74,6 +74,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     log(rem(seiko) && rem(seiko).cls === 'svc', 'Seiko 3 年就提醒保養');
     const pillHtml = W2.eval('remPill')(fake(0));
     log(/class="rb stop"/.test(pillHtml) && /已停/.test(pillHtml), '標籤樣式：' + pillHtml);
+    // 編輯既有錶款：填購入日期、上次保養後儲存
+    q('#wname').click(); await wait(50);
+    [...D2.querySelectorAll('#sheet button')].find(b => /編輯錶款/.test(b.textContent)).click(); await wait(50);
+    const ew = W2.eval('S.cur');
+    q('#sheet #pur').value = '2024-05-01'; q('#sheet #svc').value = '2025-01-02'; q('#save').click(); await wait(150);
+    const ewd = W2.eval('watchOf')(ew);
+    log(ewd.purchase === '2024-05-01' && ewd.lastService === '2025-01-02' && !q('#dim').classList.contains('show'), '編輯錶款儲存購入日期／上次保養：' + ewd.purchase + ' ' + ewd.lastService);
     // 紀錄列表＋刪除
     q('#wname').click(); await wait(50);
     const rows = qa('.hi .del').length, n1 = S.events.length;
@@ -82,7 +89,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     q('#cls').click();
     // 新增錶
     qa('#dock button')[4].click(); await wait(50);
-    q('#brand').value = 'seiko'; q('#model').value = 'spb143'; q('#series').value = 'Prospex'; q('#caliber').value = '6R35'; q('#pr').value = '70';
+    q('#sheet #brand').value = 'seiko'; q('#model').value = 'spb143'; q('#series').value = 'Prospex'; q('#caliber').value = '6R35'; q('#pr').value = '70';
     q('#save').click(); await wait(200);
     const nw = S.watches.find(w => w.model === 'SPB143');
     log(!!nw && nw.name === 'SEIKO SPB143' && qa('#G .card').length === 5, '新增錶後出現在總覽（共 ' + qa('#G .card').length + ' 張）');

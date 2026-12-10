@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 10;
+const APP_V = 11;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -471,7 +471,7 @@ function openEditWatch(wid) {
   };
   $('#file').onchange = onFile;
   const doSave = async (btn, extra) => {
-    const v = id => $('#' + id).value.trim();
+    const v = id => $('#sheet #' + id).value.trim();   // 只找表單裡的欄位（頁首 logo 也叫 #brand）
     Object.assign(w, { brand: v('brand').toUpperCase(), model: v('model').toUpperCase(), series: v('series'), caliber: v('caliber'),
       pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur'), lastService: v('svc') }, extra || {});
     w.name = [w.brand, w.model].filter(Boolean).join(' ');
