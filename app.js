@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 6;
+const APP_V = 7;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,9 +74,9 @@ function seedWatches() {
   const now = new Date().toISOString();
   return [
     { id: 'spb381', brand: 'SEIKO', model: 'SPB381', series: 'Prospex GMT', caliber: '6R54', ref: 'SPB381J1', pr: 72, specPlus: 25, specMinus: 15, img: 'assets/spb381.png', cx: 511.5, cy: 512, R: 227, style: 'spb', hands: 1, gmtTz: 'America/New_York' },
-    { id: 'prx', brand: 'TISSOT', model: 'PRX', series: 'Classic', caliber: 'Powermatic 80', ref: 'T137.407.11.351.01', pr: 80, img: 'assets/prx.png', cx: 507, cy: 512.5, R: 241, style: 'prx', hands: 1 },
+    { id: 'prx', brand: 'TISSOT', model: 'PRX', series: 'Classic', caliber: 'Powermatic 80', ref: 'T137.407.11.351.01', pr: 80, specPlus: 8, specMinus: 2, img: 'assets/prx.png', cx: 507, cy: 512.5, R: 241, style: 'prx', hands: 1 },
     { id: 'expedition', brand: 'HAMILTON', model: 'EXPEDITION', series: 'Khaki Field', caliber: 'H-10', ref: 'H70315931', pr: 80, img: 'assets/expedition.png', cx: 496.5, cy: 511.5, R: 300, style: 'ham', hands: 1 },
-    { id: 'srpd53', brand: 'SEIKO', model: '5 SRPD53', series: '5 Sports', caliber: '4R36', ref: 'SRPD53K1', pr: 41, img: 'assets/srpd53.png', cx: 509.5, cy: 514, R: 234, style: 'srpd', hands: 1 },
+    { id: 'srpd53', brand: 'SEIKO', model: '5 SRPD53', series: '5 Sports', caliber: '4R36', ref: 'SRPD53K1', pr: 41, specPlus: 45, specMinus: 35, img: 'assets/srpd53.png', cx: 509.5, cy: 514, R: 234, style: 'srpd', hands: 1 },
   ].map(w => Object.assign({ name: w.brand + ' ' + w.model, createdAt: now, retired: '' }, w));
 }
 function demoData() {

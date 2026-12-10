@@ -16,11 +16,11 @@ const EVENT_COLS = ['id', 'watchId', 'type', 'at', 'watchTime', 'offset', 'reset
 const SEED = [
   { id: 'spb381', brand: 'SEIKO', model: 'SPB381', series: 'Prospex GMT', caliber: '6R54', ref: 'SPB381J1', pr: 72, specPlus: 25, specMinus: 15,
     img: 'assets/spb381.png', cx: 511.5, cy: 512, R: 227, style: 'spb', hands: 1, gmtTz: 'America/New_York' },
-  { id: 'prx', brand: 'TISSOT', model: 'PRX', series: 'Classic', caliber: 'Powermatic 80', ref: 'T137.407.11.351.01', pr: 80,
+  { id: 'prx', brand: 'TISSOT', model: 'PRX', series: 'Classic', caliber: 'Powermatic 80', ref: 'T137.407.11.351.01', pr: 80, specPlus: 8, specMinus: 2,
     img: 'assets/prx.png', cx: 507, cy: 512.5, R: 241, style: 'prx', hands: 1 },
   { id: 'expedition', brand: 'HAMILTON', model: 'EXPEDITION', series: 'Khaki Field', caliber: 'H-10', ref: 'H70315931', pr: 80,
     img: 'assets/expedition.png', cx: 496.5, cy: 511.5, R: 300, style: 'ham', hands: 1 },
-  { id: 'srpd53', brand: 'SEIKO', model: '5 SRPD53', series: '5 Sports', caliber: '4R36', ref: 'SRPD53K1', pr: 41,
+  { id: 'srpd53', brand: 'SEIKO', model: '5 SRPD53', series: '5 Sports', caliber: '4R36', ref: 'SRPD53K1', pr: 41, specPlus: 45, specMinus: 35,
     img: 'assets/srpd53.png', cx: 509.5, cy: 514, R: 234, style: 'srpd', hands: 1 },
 ];
 
