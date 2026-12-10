@@ -5,7 +5,9 @@
 ## 目前狀態（2026-12-10）
 - 第一階段程式完成：錶款管理（新增、編輯、移除）、對時量測、調時間切段、日差計算、儀表板首頁（總覽／單錶），上鍊與配戴也已經可以記錄。
 - 已在本機示範模式測過：`tests/stats.test.js`（日差計算 8 項）、`tests/ui.html`（操作流程 19 項）全部通過。
-- 待做：部署後端（Apps Script）與前端（GitHub Pages），然後在 iPhone 上實測。
+- ✅ 已部署（2026-12-10）：前端 https://garyfan0526.github.io/watch-paddock/ （repo garyfan0526/watch-paddock）；後端 Apps Script「Watch Paddock API」在 **beeckham03** 帳號，部署 ID `AKfycbzMxqbo…`（寫在 `app.js` 的 `DEFAULT_API_URL`），試算表「Watch Paddock」、雲端硬碟「Watch Paddock 錶圖」；PASSCODE 由 Gary 自己設在指令碼屬性。
+- 更新後端：編輯器貼新 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本「建立新版本」→ 部署（網址不變）。第一次「新增部署作業」的授權視窗打不開，取消後改從「管理部署作業 → 建立部署作業」就成功。
+- 待做：iPhone 加到主畫面實測。
 
 ## 本機看畫面
 - 直接用瀏覽器開 `index.html?demo=1`（示範資料，存在瀏覽器 localStorage 的 `wp.demo`，清掉就重新產生）。
