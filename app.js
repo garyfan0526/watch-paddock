@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 5;
+const APP_V = 6;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,13 +150,14 @@ function renderOne() {
   const st = w.stats;
   mountGauge($('#GM'), w);
   $('#SL').innerHTML = `<div><div class="wname" id="wname">${esc(w.name)}</div><div class="model">${esc(modelLine(w))}</div></div>
-    <div><div class="lab">日差</div><div class="huge" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}<span class="unit">s/d</span></div>
+    <div id="rateBtn" class="tapable"><div class="lab">日差 <span class="chev">›</span></div><div class="huge" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}<span class="unit">s/d</span></div>
       ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(st.rate7)}</span></div>` : ''}</div>
     <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(Date.now()))}</div></div>`;
   $('#SR').innerHTML = `<div><div class="lab">剩餘動力</div><div class="huge num">${st.left == null ? '—' : Math.round(st.left)}<span class="unit">h</span></div></div>
     <div>${bar(w, 'width:140px;height:6px')}</div>
     <div><div class="lab">動力儲存</div><div class="mid num">${+w.pr || '—'}<span class="unit">h</span></div></div>`;
   $('#wname').onclick = () => openWatch(w.id);
+  $('#rateBtn').onclick = () => openTrend(w.id);
   document.querySelectorAll('.th').forEach(t => t.classList.toggle('on', t.dataset.id === S.cur));
 }
 function show(v) {
@@ -315,6 +316,37 @@ function bodySet(wid) {
 }
 
 // 單錶畫面點錶名：這隻錶的紀錄（可刪）＋編輯
+// 日差走勢（Gary 12/10 選 C）：每兩次相鄰對時之間的日差畫成點，淡色帶＝官方精準度範圍，橫線＝總日差；下面列各段日差
+function trendSVG(w) {
+  const DAY = 864e5, iv = [];
+  w.stats.segs.forEach(s => { for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; if (b.t - a.t >= 216e5) iv.push({ t0: a.t, t: b.t, r: (b.o - a.o) / ((b.t - a.t) / DAY) }); } });
+  if (!iv.length) return '';
+  const sp = +w.specPlus || 0, sm = +w.specMinus || 0, has = sp > 0 || sm > 0, rate = w.stats.rate;
+  const W = 340, H = 180, L = 34, R = 8, T = 12, B = 22, t0 = iv[0].t0, t1 = iv[iv.length - 1].t;
+  const hi = Math.max(has ? sp : 2, ...iv.map(v => v.r), 0) * 1.15, lo = Math.min(has ? -sm : -2, ...iv.map(v => v.r), 0) * 1.15;
+  const x = t => L + (t1 > t0 ? (t - t0) / (t1 - t0) : 0.5) * (W - L - R), y = r => T + (hi - r) / (hi - lo) * (H - T - B);
+  const lab = (v, txt) => `<text x="${L - 5}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#8c7558">${txt}</text>`;
+  const d = t => { const z = new Date(t); return `${z.getMonth() + 1}/${z.getDate()}`; };
+  let g = '';
+  if (has) g += `<rect x="${L}" y="${y(sp)}" width="${W - L - R}" height="${y(-sm) - y(sp)}" fill="#e3bf7f" opacity=".08" rx="6"/>
+    <line x1="${L}" x2="${W - R}" y1="${y(sp)}" y2="${y(sp)}" stroke="#6b5640" stroke-dasharray="2 4"/><line x1="${L}" x2="${W - R}" y1="${y(-sm)}" y2="${y(-sm)}" stroke="#6b5640" stroke-dasharray="2 4"/>
+    ${lab(sp, '+' + sp)}${lab(-sm, '−' + sm)}`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#4a3826"/>${lab(0, '0')}`;
+  if (rate != null) g += `<line x1="${L}" x2="${W - R}" y1="${y(rate)}" y2="${y(rate)}" stroke="${rateColor(rate)}" stroke-width="1.5" opacity=".7"/>`;
+  g += iv.map(v => `<circle cx="${x(v.t)}" cy="${y(v.r)}" r="4.5" fill="${rateColor(v.r)}" stroke="#17110d" stroke-width="1.5"/>`).join('');
+  g += `<text x="${L}" y="${H - 4}" font-size="10" fill="#8c7558">${d(t0)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="10" fill="#8c7558">${d(t1)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="trend">${g}</svg>`;
+}
+function openTrend(wid) {
+  const w = withStats(watchOf(wid)), st = w.stats;
+  const d = t => { const z = new Date(t); return `${z.getMonth() + 1}/${z.getDate()}`; };
+  const segs = st.segs.filter(s => s.pts.some(p => !p.set)).reverse();
+  openSheet(head(w.name, true) + `<div class="trend-big"><span class="v" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}</span><span class="u">s/d</span></div>
+    ${trendSVG(w)}
+    <div class="hist">${segs.map(s => `<div class="hi"><div><div class="ty">${d(s.pts[0].t)} – ${d(s.pts[s.pts.length - 1].t)}</div><div class="d">${s.pts.filter(p => !p.set).length} 次對時</div></div><b style="color:${rateColor(s.rate)}">${fmtRate(s.rate)} s/d</b></div>`).join('') || '<div class="hi"><span class="d">—</span></div>'}</div>`);
+  bindClose();
+}
+
 function openWatch(wid) {
   const w = watchOf(wid);
   const evs = evOf(wid).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -429,6 +461,7 @@ boot().then(() => {
   if (sh === 'sync' || sh === 'wind' || sh === 'wear' || sh === 'set') openRecord(sh, Q.get('w') || undefined);
   if (sh === 'add') openEditWatch();
   if (sh === 'watch') openWatch(Q.get('w') || S.cur);
+  if (sh === 'trend') openTrend(Q.get('w') || S.cur);
 });
 tickHands(id => S.watches.find(w => w.id === id));
 // 回到 App 時更新（每分鐘也重算一次，讓偏差、剩餘動力跟著走）
