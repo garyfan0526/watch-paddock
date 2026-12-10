@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 4;
+const APP_V = 5;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -434,3 +434,15 @@ tickHands(id => S.watches.find(w => w.id === id));
 // 回到 App 時更新（每分鐘也重算一次，讓偏差、剩餘動力跟著走）
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dim').classList.contains('show')) { if (online()) boot(); else render(); } });
 setInterval(() => { if (!$('#dim').classList.contains('show')) render(); }, 60000);
+// 自動更新（照鹿角蕨）：主畫面捷徑常拿舊快取，開啟／切回 App 時比對線上 index.html 的 app.js 版本號，有新版就重新載入；正在填記錄時不打斷
+const LIVE_V = +((document.querySelector('script[src*="app.js?v="]') || {}).src || '').split('v=')[1] || 0;
+async function checkUpdate() {
+  if (location.protocol === 'file:' || $('#dim').classList.contains('show')) return;
+  try {
+    const t = await (await fetch('./?t=' + Date.now(), { cache: 'no-store' })).text();
+    const v = +((/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0);
+    if (v > LIVE_V) location.reload();
+  } catch (e) { /* 離線就算了 */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+checkUpdate();

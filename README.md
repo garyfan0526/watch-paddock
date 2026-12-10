@@ -57,7 +57,7 @@
 6. iPhone 用 Safari 開網址 →「分享 → 加入主畫面」→ 第一次開會跳出設定，輸入通關密碼。
 
 ## 更新
-- 前端：改完把 `index.html` 裡的 `?v=N` 全部加 1，`app.js` 的 `APP_V` 也一起改 → commit → push。
+- 前端：改完把 `index.html` 裡的 `?v=N` 加 1（`app.js?v=` 一定要加，手機打開時就是比對這個數字自動換新版），`app.js` 的 `APP_V` 也一起改 → commit → push。
 - 後端：編輯器貼上新的 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本選「建立新版本」（網址不變）。
 - iPhone 狀態列用 `default`（鹿角蕨踩過 `black-translucent` 會讓底部留白）。
 
