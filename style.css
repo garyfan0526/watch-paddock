@@ -214,3 +214,11 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
 .pk .face { opacity: .55; } .pk b { font: 700 13px 'Playfair Display'; color: var(--muted); letter-spacing: 1px; }
 .pk.on { border-color: var(--brass); background: rgba(227,191,127,.08); } .pk.on .face { opacity: 1; box-shadow: 0 0 0 2px var(--brass); } .pk.on b { color: var(--brass); }
 @media (min-width: 900px) { .cal { max-width: 760px; } .cal-g .c { height: 72px; } .cal-g .c .face { width: 40px !important; height: 40px !important; } }
+
+/* 提醒標示 */
+.rb { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 1px 6px; border: 1.5px dashed currentColor; border-radius: 999px; font: 700 9px 'Noto Sans TC', sans-serif; line-height: 1.3; letter-spacing: 0; white-space: nowrap; }
+.rb small { font: 700 9px 'Playfair Display'; }
+.rb.warn { color: #e8ad48; } .rb.stop { color: #e0625a; } .rb.odd { color: #f08a4b; } .rb.svc { color: #cdb38a; }
+#V1 .name, #SL .wname { display: flex; align-items: flex-start; gap: 6px; } #V1 .name > span:first-child { flex: 1; min-width: 0; }
+#V1 .name .rb { margin-top: 1px; } #SL .wname { align-items: center; flex-wrap: wrap; gap: 10px; }
+@media (min-width: 900px) { .rb, .rb small { font-size: 12px; } .rb { padding: 2px 9px; } }

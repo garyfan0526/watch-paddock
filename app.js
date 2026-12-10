@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 9;
+const APP_V = 10;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,6 +121,32 @@ function bar(w, st = '') {
 const hrs = l => l == null ? '—' : Math.round(l) + 'h';
 
 /* ───────── 畫面 ───────── */
+
+/* ───────── 提醒標示（Gary 12/10：錶名第一排右側、虛線外框）：已停＞快停＞日差異常＞該保養，只顯示最急的一個 ───────── */
+// 保養（洗油）間隔：Seiko 官方建議 3～4 年、Tissot 4～5 年（取下限提早提醒）；Hamilton 官方說無固定間隔，其他品牌一律 5 年
+const SERVICE_YEARS = { SEIKO: 3, TISSOT: 4 };
+function reminder(w) {
+  const st = w.stats, pr = +w.pr;
+  if (st.left != null && pr) {
+    if (st.left <= 0) return { cls: 'stop', t: '已停' };
+    if (st.left / pr < 0.25) return { cls: 'warn', t: '快停', v: Math.round(st.left) + 'h' };
+  }
+  const seg = st.segs[st.segs.length - 1], pts = seg ? seg.pts.filter(p => !p.set) : [];
+  for (let i = pts.length - 1; i > 0; i--) {
+    const a = pts[i - 1], b = pts[i];
+    if (b.t - a.t < 216e5) continue;
+    const r = (b.o - a.o) / ((b.t - a.t) / 864e5), sp = +w.specPlus || 0, sm = +w.specMinus || 0;
+    if (((sp || sm) && (r > sp || r < -sm)) || (st.rate != null && Math.abs(r - st.rate) >= 10)) return { cls: 'odd', t: '日差異常', v: fmtRate(r) };
+    break;
+  }
+  const base = Date.parse(w.lastService || w.purchase || '');
+  if (!isNaN(base)) { const y = SERVICE_YEARS[String(w.brand || '').toUpperCase()] || 5;
+    const due = new Date(base); due.setFullYear(due.getFullYear() + y);
+    if (Date.now() >= due.getTime()) return { cls: 'svc', t: '該保養' }; }
+  return null;
+}
+const remPill = w => { const r = reminder(w); return r ? `<span class="rb ${r.cls}">${r.t}${r.v ? ` <small>${r.v}</small>` : ''}</span>` : ''; };
+
 function render() {
   const list = sorted();
   const G = $('#G');
@@ -129,7 +155,7 @@ function render() {
   list.forEach(w => {
     const c = document.createElement('div'); c.className = 'card pad';
     c.innerHTML = `<div class="g"></div><div>
-      <div class="name">${esc(w.name)}</div><div class="model">${esc(modelLine(w))}</div>
+      <div class="name"><span>${esc(w.name)}</span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div>
       <div class="big" style="color:${rateColor(w.stats.rate)}">${fmtRate(w.stats.rate)}<span class="sd">s/d</span></div>
       <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(Date.now()))}</span></div>
       <div class="row"><span>剩餘動力</span><span>${bar(w)}<span class="v">${hrs(w.stats.left)}</span></span></div></div>`;
@@ -153,7 +179,7 @@ function renderOne() {
   withStats(w);
   const st = w.stats;
   mountGauge($('#GM'), w);
-  $('#SL').innerHTML = `<div><div class="wname" id="wname">${esc(w.name)}</div><div class="model">${esc(modelLine(w))}</div></div>
+  $('#SL').innerHTML = `<div><div class="wname" id="wname"><span>${esc(w.name)}</span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div></div>
     <div id="rateBtn" class="tapable"><div class="lab">日差 <span class="chev">›</span></div><div class="huge" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}<span class="unit">s/d</span></div>
       ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(st.rate7)}</span></div>` : ''}</div>
     <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(Date.now()))}</div></div>`;
@@ -433,7 +459,7 @@ function openEditWatch(wid) {
       ${f('series', '系列', w.series, 'Prospex')}${f('caliber', '機芯', w.caliber, '6R35')}
       ${f('pr', '動力儲存（小時）', w.pr, '70', '', 'numeric')}
       <div class="f"><div class="lbl">官方精準度（s/d）</div><div class="pm">+<input id="sp" value="${esc(w.specPlus || '')}" inputmode="numeric" placeholder="25">−<input id="sm" value="${esc(w.specMinus || '')}" inputmode="numeric" placeholder="15"></div></div>
-      <div class="f full"><div class="lbl">購入日期</div><input type="date" id="pur" value="${esc(w.purchase || '')}"></div></div>
+      <div class="f"><div class="lbl">購入日期</div><input type="date" id="pur" value="${esc(w.purchase || '')}"></div><div class="f"><div class="lbl">上次保養</div><input type="date" id="svc" value="${esc(w.lastService || '')}"></div></div>
     <div class="tog" id="tg" style="margin-top:14px"><span>畫指針</span><span class="sw ${+w.hands ? 'on' : ''}" id="sw"></span></div>
     <div class="btns">${wid ? '<button class="btn warn" id="ret">移除</button>' : ''}<button class="btn pri" id="save">儲存</button></div>`);
   bindClose();
@@ -447,7 +473,7 @@ function openEditWatch(wid) {
   const doSave = async (btn, extra) => {
     const v = id => $('#' + id).value.trim();
     Object.assign(w, { brand: v('brand').toUpperCase(), model: v('model').toUpperCase(), series: v('series'), caliber: v('caliber'),
-      pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur') }, extra || {});
+      pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur'), lastService: v('svc') }, extra || {});
     w.name = [w.brand, w.model].filter(Boolean).join(' ');
     if (!w.name) return toast('請填品牌或型號', true);
     delete w.stats;
