@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 8;
+const APP_V = 9;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,6 +40,7 @@ const Api = {
   persist() { localStorage.setItem(LS_DATA, JSON.stringify({ watches: S.watches, events: S.events })); },
   async load() {
     if (online()) {
+      await syncQ.catch(() => {});
       const j = await this.post('list');
       S.watches = j.watches || []; S.events = j.events || [];
     } else {
@@ -198,19 +199,24 @@ function renderCal() {
   V.querySelectorAll('.c').forEach(b => b.onclick = () => openDay(+b.dataset.t));
 }
 // 點日期：選那天戴哪支。點已選的＝取消；點別支＝換成那支（那天的配戴紀錄換掉）；新紀錄記 08:00 起戴 8 小時
+let syncQ = Promise.resolve();
 function openDay(t) {
   const d = new Date(t), on = new Set(wearsOn(t).map(e => e.watchId));
   openSheet(head(`${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`) +
     `<div class="pks">${live().map(w => `<button class="pk ${on.has(w.id) ? 'on' : ''}" data-id="${w.id}">${face(w, 84)}<b>${esc(shortName(w))}</b></button>`).join('')}</div>`);
   bindClose();
-  document.querySelectorAll('.pk').forEach(b => b.onclick = async () => {
+  document.querySelectorAll('.pk').forEach(b => b.onclick = () => {
+    // 先改畫面再背景存檔（後端一來一回要好幾秒，等它會像卡住）；存失敗就提示並重抓雲端資料
     const id = b.dataset.id, was = on.has(id);
-    document.querySelectorAll('.pk').forEach(x => x.disabled = true);
-    try {
-      for (const e of wearsOn(t)) if (was ? e.watchId === id : true) await Api.deleteEvent(e.id);
-      if (!was) await Api.saveEvent({ id: uid(), watchId: id, type: 'wear', at: new Date(Math.min(t + 8 * 36e5, Date.now() - 6e4)).toISOString(), hours: '8' });
-      closeSheet(); render(); toast(was ? '已取消' : '已記錄');
-    } catch (e) { document.querySelectorAll('.pk').forEach(x => x.disabled = false); toast(e.message, true); }
+    const dels = wearsOn(t).filter(e => !was || e.watchId === id);
+    const add = was ? null : { id: uid(), watchId: id, type: 'wear', at: new Date(Math.min(t + 8 * 36e5, Date.now() - 6e4)).toISOString(), hours: '8' };
+    S.events = S.events.filter(e => !dels.includes(e)); if (add) S.events.push(add);
+    if (!online()) Api.persist();
+    closeSheet(); render(); toast(was ? '已取消' : '已記錄');
+    if (online()) syncQ = syncQ.then(async () => {
+      for (const e of dels) await Api.post('deleteEvent', { id: e.id });
+      if (add) await Api.post('saveEvent', { event: add });
+    }).catch(async err => { toast('沒存到：' + err.message, true); try { await Api.load(); render(); } catch (e) { /* 下次開啟再抓 */ } });
   });
 }
 
