@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 2;
+const APP_V = 3;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,16 +209,56 @@ function openRecord(type, wid) {
   draw();
 }
 
+/* ───────── 下滑選數字（滾輪）＋齒輪音效 ───────── */
+const WH_H = 52, WH_REP = 7;   // 每格高度；數字重複 7 輪，滑到頭會悄悄跳回中間那輪，看起來可以一直轉
+const wheelHTML = (id, n) => `<div class="whb"><div class="wh" id="${id}w"><div class="wsp"></div>${
+  Array.from({ length: n * WH_REP }, (_, i) => `<div class="wr">${pad2(i % n)}</div>`).join('')}<div class="wsp"></div></div></div><input type="hidden" id="${id}">`;
+let AC, lastTick = 0;
+function audioUnlock() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* 沒有聲音也照常可用 */ }
+}
+function gearTick() {
+  const now = performance.now();
+  if (!AC || now - lastTick < 28) return;
+  lastTick = now;
+  const t = AC.currentTime, len = Math.floor(AC.sampleRate * 0.03), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+  const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 3; g.gain.value = 0.7;
+  src.connect(bp).connect(g).connect(AC.destination); src.start(t);
+  const o = AC.createOscillator(), og = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(950, t + 0.025);
+  og.gain.setValueAtTime(0.12, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+  o.connect(og).connect(AC.destination); o.start(t); o.stop(t + 0.06);
+}
+function initWheel(id, n, val) {
+  const el = $('#' + id + 'w'), inp = $('#' + id), rows = el.querySelectorAll('.wr'), mid = Math.floor(WH_REP / 2) * n;
+  let cur = -1, quiet = true, idle;
+  const mark = i => { if (rows[cur]) rows[cur].classList.remove('on'); cur = i; rows[cur].classList.add('on'); inp.value = pad2(i % n); };
+  el.scrollTop = (mid + val) * WH_H; mark(mid + val);
+  requestAnimationFrame(() => { el.scrollTop = (mid + val) * WH_H; quiet = false; });
+  el.addEventListener('pointerdown', audioUnlock); el.addEventListener('touchstart', audioUnlock, { passive: true });
+  el.addEventListener('scroll', () => {
+    const i = Math.max(0, Math.min(rows.length - 1, Math.round(el.scrollTop / WH_H)));
+    if (i !== cur) { mark(i); if (!quiet) gearTick(); }
+    clearTimeout(idle);
+    idle = setTimeout(() => {   // 停下來後若不在中間那輪，跳回中間同一個數字（不出聲）
+      const k = cur % n;
+      if (Math.abs(cur - (mid + k)) >= n) { quiet = true; el.scrollTop = (mid + k) * WH_H; mark(mid + k); requestAnimationFrame(() => { quiet = false; }); }
+    }, 180);
+  }, { passive: true });
+}
+
 function bodySync(wid) {
   const w = withStats(watchOf(wid));
   // 預填：推算錶上時間的下一個整分（離整分不到 8 秒就再下一分）
   const est = new Date(Date.now() + (w.stats.offsetAt(Date.now()) || 0) * 1000 + 8000);
   est.setSeconds(0, 0); est.setMinutes(est.getMinutes() + 1);
   $('#body').innerHTML = `<div class="lbl" style="text-align:center">錶上時間</div>
-    <div class="tin"><input id="hh" inputmode="numeric" maxlength="2" value="${pad2(est.getHours())}"><span class="col">:</span><input id="mm" inputmode="numeric" maxlength="2" value="${pad2(est.getMinutes())}"><span class="col">:</span><div class="box">00</div></div>
+    <div class="tin">${wheelHTML('hh', 24)}<span class="col">:</span>${wheelHTML('mm', 60)}<span class="col">:</span><div class="box">00</div></div>
     <div class="phone">手機 <span id="phc"></span></div>
-    <button class="tap" id="tap">秒針到 12</button>`;
-  ['#hh', '#mm'].forEach(s => { const el = $(s); el.onfocus = () => el.select(); el.oninput = () => { el.value = el.value.replace(/\D/g, ''); if (s === '#hh' && el.value.length === 2) $('#mm').focus(); }; });
+    <button class="tap" id="tap">秒針歸0</button>`;
+  initWheel('hh', 24, est.getHours()); initWheel('mm', 60, est.getMinutes());
   const pc = $('#phc');
   const tick = () => { if (!document.body.contains(pc)) return; const d = new Date(); pc.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${Math.floor(d.getMilliseconds() / 100)}`; requestAnimationFrame(tick); };
   tick();
