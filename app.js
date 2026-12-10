@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 3;
+const APP_V = 4;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -221,15 +221,13 @@ function gearTick() {
   const now = performance.now();
   if (!AC || now - lastTick < 28) return;
   lastTick = now;
-  const t = AC.currentTime, len = Math.floor(AC.sampleRate * 0.03), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+  // 低沉雙響齒輪（Gary 12/10 選 C）：兩下很快的喀、喀，經 850Hz 帶通
+  const sr = AC.sampleRate, len = Math.floor(sr * 0.035), one = Math.floor(sr * 0.012), off = Math.floor(sr * 0.007);
+  const buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  [[0, 1], [off, 0.55]].forEach(([o, amp]) => { for (let i = 0; i < one && o + i < len; i++) d[o + i] += amp * (Math.random() * 2 - 1) * Math.pow(1 - i / one, 5); });
   const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
-  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 3; g.gain.value = 0.7;
-  src.connect(bp).connect(g).connect(AC.destination); src.start(t);
-  const o = AC.createOscillator(), og = AC.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(950, t + 0.025);
-  og.gain.setValueAtTime(0.12, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-  o.connect(og).connect(AC.destination); o.start(t); o.stop(t + 0.06);
+  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 850; bp.Q.value = 2.2; g.gain.value = 1.6;
+  src.connect(bp).connect(g).connect(AC.destination); src.start(AC.currentTime);
 }
 function initWheel(id, n, val) {
   const el = $('#' + id + 'w'), inp = $('#' + id), rows = el.querySelectorAll('.wr'), mid = Math.floor(WH_REP / 2) * n;
