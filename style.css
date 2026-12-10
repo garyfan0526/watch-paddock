@@ -195,3 +195,22 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
   #V2 .unit { font-size: 11px; margin-left: 3px; }
   #V2 .tray { margin: 12px 12px 0; padding: 6px; }
 }
+
+/* 配戴日曆 */
+.face { display: inline-block; flex: none; border-radius: 50%; background: #120c08 no-repeat; }
+.cal { width: 100%; max-width: 560px; margin: 0 auto; padding: 6px 16px 0; box-sizing: border-box; }
+.cal-h { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 4px 0 10px; color: var(--brass); font: 700 18px 'Playfair Display'; }
+.cal-h .arr { all: unset; cursor: pointer; color: var(--muted); font-size: 22px; padding: 0 8px; } .cal-h .arr:disabled { opacity: .25; cursor: default; }
+.cal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; } .cal-g.wk span { font-size: 11px; color: var(--muted); padding-bottom: 2px; }
+.cal-g .c { all: unset; cursor: pointer; height: 50px; border-radius: 10px; background: rgba(23,17,13,.55); display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 4px; box-sizing: border-box; }
+.cal-g .c i { font-style: normal; font-size: 11px; color: #bfa685; line-height: 1; } .cal-g .c em { display: block; height: 26px; }
+.cal-g .c .face { box-shadow: 0 0 0 1px rgba(227,191,127,.35); }
+.cal-g .c.td { box-shadow: inset 0 0 0 1.5px var(--brass); } .cal-g .c:disabled { opacity: .35; cursor: default; }
+.sug { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--stitch); border-radius: 16px; background: rgba(23,17,13,.6); }
+.sug .st { flex: 1; } .sug .l { font-size: 11px; color: var(--muted); } .sug .n { font: 700 16px 'Playfair Display'; color: var(--brass); letter-spacing: 1px; }
+.sug .dd { text-align: right; } .sug .dd b { font: 700 28px 'Playfair Display'; color: #e8d6b8; } .sug .dd span { display: block; font-size: 11px; color: var(--muted); }
+.pks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 4px; }
+.pk { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 16px; background: rgba(23,17,13,.55); border: 1px solid transparent; }
+.pk .face { opacity: .55; } .pk b { font: 700 13px 'Playfair Display'; color: var(--muted); letter-spacing: 1px; }
+.pk.on { border-color: var(--brass); background: rgba(227,191,127,.08); } .pk.on .face { opacity: 1; box-shadow: 0 0 0 2px var(--brass); } .pk.on b { color: var(--brass); }
+@media (min-width: 900px) { .cal { max-width: 760px; } .cal-g .c { height: 72px; } .cal-g .c .face { width: 40px !important; height: 40px !important; } }

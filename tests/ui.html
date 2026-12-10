@@ -47,6 +47,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     log(S.events[S.events.length - 1].type === 'wear' && S.events[S.events.length - 1].hours === '5', '儲存配戴');
     qa('#dock button')[3].click(); await wait(50); q('#save').click(); await wait(150);
     log(S.events[S.events.length - 1].type === 'set', '儲存調時間');
+    // 配戴日曆：點今天 → 選錶記配戴；換錶會取代；再點同一支取消
+    q('#B3').click(); await wait(50);
+    const dayStart = W2.eval('dayStart'), wearsOn = W2.eval('wearsOn'), live = W2.eval('live');
+    const T0 = dayStart(Date.now()), todayW = () => wearsOn(T0).map(e => e.watchId).join(',');
+    q('#V3 .c.td').click(); await wait(50);
+    qa('.pk')[1].click(); await wait(150);
+    const id1 = live()[1].id;
+    log(todayW() === id1 && q('#V3 .c.td .face'), '日曆點今天記配戴：' + todayW());
+    q('#V3 .c.td').click(); await wait(50);
+    qa('.pk')[2].click(); await wait(150);
+    log(todayW() === live()[2].id, '換成另一支：' + todayW());
+    q('#V3 .c.td').click(); await wait(50);
+    q('.pk.on').click(); await wait(150);
+    log(todayW() === '' && !q('#V3 .c.td .face'), '再點取消');
+    q('#B2').click(); await wait(50);
     // 紀錄列表＋刪除
     q('#wname').click(); await wait(50);
     const rows = qa('.hi .del').length, n1 = S.events.length;

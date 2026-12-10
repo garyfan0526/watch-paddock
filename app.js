@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 7;
+const APP_V = 8;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,6 +94,8 @@ function demoData() {
   const pushW = (id, type, hAgo, extra) => ev.push(Object.assign({ id: uid(), watchId: id, type, at: new Date(now - hAgo * H).toISOString() }, extra));
   pushW('spb381', 'wind', 21); pushW('prx', 'wind', 58); pushW('expedition', 'wear', 26, { hours: 10 }); pushW('srpd53', 'wear', 40, { hours: 8 });
   pushW('expedition', 'wear', 3, { hours: 3 });
+  const rot = ['spb381', 'expedition', 'srpd53', 'spb381', 'expedition'];
+  for (let d = 2; d <= 34; d++) if (rnd() > 0.2) { const id = d > 13 && rnd() < 0.3 ? 'prx' : rot[Math.floor(rnd() * rot.length)]; const t = new Date(now - d * D); t.setHours(8, 30, 0, 0); ev.push({ id: uid(), watchId: id, type: 'wear', at: t.toISOString(), hours: '8' }); }
   return { watches: seedWatches(), events: ev };
 }
 
@@ -142,6 +144,7 @@ function render() {
     TR.appendChild(t); mountGauge($('.g', t), w, { numbers: false, readout: true });
   });
   renderOne();
+  renderCal();
 }
 function renderOne() {
   const w = watchOf(S.cur);
@@ -160,11 +163,62 @@ function renderOne() {
   $('#rateBtn').onclick = () => openTrend(w.id);
   document.querySelectorAll('.th').forEach(t => t.classList.toggle('on', t.dataset.id === S.cur));
 }
+
+/* ───────── 配戴日曆（Gary 12/10 選 A）：月曆格放當天戴的錶，點日期選那天戴哪支；下方建議最久沒戴的錶 ───────── */
+const DAYMS = 864e5;
+const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const wearsOn = t => S.events.filter(e => e.type === 'wear' && dayStart(Date.parse(e.at)) === t);
+function face(w, s) {
+  if (!w.img) return `<span class="face" style="width:${s}px;height:${s}px"></span>`;
+  const R = +w.R || 300, cx = +w.cx || 512, cy = +w.cy || 512, k = 1024 / (2 * R);
+  return `<span class="face" style="width:${s}px;height:${s}px;background-image:url('${w.img}');background-size:${(k * 100).toFixed(1)}%;background-position:${((cx - R) / (1024 - 2 * R) * 100).toFixed(1)}% ${((cy - R) / (1024 - 2 * R) * 100).toFixed(1)}%"></span>`;
+}
+function renderCal() {
+  const V = $('#V3'); if (!V) return;
+  const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + (S.calM || 0));
+  const y = base.getFullYear(), m = base.getMonth(), nd = new Date(y, m + 1, 0).getDate(), lead = new Date(y, m, 1).getDay(), today = dayStart(Date.now());
+  const ids = new Set(live().map(w => w.id));
+  let g = '';
+  for (let i = 0; i < lead; i++) g += '<span></span>';
+  for (let d = 1; d <= nd; d++) {
+    const t = new Date(y, m, d).getTime(), wr = wearsOn(t).filter(e => ids.has(e.watchId)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const w = wr.length && watchOf(wr[0].watchId);
+    g += `<button class="c ${t === today ? 'td' : ''}" data-t="${t}" ${t > today ? 'disabled' : ''}><i>${d}</i>${w ? face(w, 26) : '<em></em>'}</button>`;
+  }
+  const last = id => Math.max(0, ...S.events.filter(e => e.type === 'wear' && e.watchId === id).map(e => Date.parse(e.at)));
+  const off = id => { const l = last(id); return l ? Math.round((today - dayStart(l)) / DAYMS) : null; };
+  const pick = live().slice().sort((a, b) => (off(b.id) ?? 1e9) - (off(a.id) ?? 1e9))[0];
+  V.innerHTML = `<div class="cal">
+    <div class="cal-h"><button class="arr" id="cp">‹</button><span class="mt">${y} / ${m + 1}</span><button class="arr" id="cn" ${S.calM >= 0 ? 'disabled' : ''}>›</button></div>
+    <div class="cal-g wk">${'日一二三四五六'.split('').map(c => `<span>${c}</span>`).join('')}</div>
+    <div class="cal-g">${g}</div>
+    ${pick ? `<div class="sug">${face(pick, 46)}<div class="st"><div class="l">今天戴</div><div class="n">${esc(pick.name)}</div></div><div class="dd"><b>${off(pick.id) ?? '—'}</b><span>天沒戴</span></div></div>` : ''}</div>`;
+  $('#cp').onclick = () => { S.calM = (S.calM || 0) - 1; renderCal(); };
+  $('#cn').onclick = () => { S.calM = Math.min(0, (S.calM || 0) + 1); renderCal(); };
+  V.querySelectorAll('.c').forEach(b => b.onclick = () => openDay(+b.dataset.t));
+}
+// 點日期：選那天戴哪支。點已選的＝取消；點別支＝換成那支（那天的配戴紀錄換掉）；新紀錄記 08:00 起戴 8 小時
+function openDay(t) {
+  const d = new Date(t), on = new Set(wearsOn(t).map(e => e.watchId));
+  openSheet(head(`${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`) +
+    `<div class="pks">${live().map(w => `<button class="pk ${on.has(w.id) ? 'on' : ''}" data-id="${w.id}">${face(w, 84)}<b>${esc(shortName(w))}</b></button>`).join('')}</div>`);
+  bindClose();
+  document.querySelectorAll('.pk').forEach(b => b.onclick = async () => {
+    const id = b.dataset.id, was = on.has(id);
+    document.querySelectorAll('.pk').forEach(x => x.disabled = true);
+    try {
+      for (const e of wearsOn(t)) if (was ? e.watchId === id : true) await Api.deleteEvent(e.id);
+      if (!was) await Api.saveEvent({ id: uid(), watchId: id, type: 'wear', at: new Date(Math.min(t + 8 * 36e5, Date.now() - 6e4)).toISOString(), hours: '8' });
+      closeSheet(); render(); toast(was ? '已取消' : '已記錄');
+    } catch (e) { document.querySelectorAll('.pk').forEach(x => x.disabled = false); toast(e.message, true); }
+  });
+}
+
 function show(v) {
   S.view = v;
-  $('#V1').classList.toggle('on', v === 1); $('#V2').classList.toggle('on', v === 2);
-  $('#B1').classList.toggle('on', v === 1); $('#B2').classList.toggle('on', v === 2);
+  [1, 2, 3].forEach(k => { $('#V' + k).classList.toggle('on', v === k); $('#B' + k).classList.toggle('on', v === k); });
   if (v === 2) renderOne();
+  if (v === 3) renderCal();
   localStorage.setItem(LS_VIEW, v);
 }
 function renderDock() {
@@ -452,6 +506,7 @@ async function boot() {
 }
 $('#B1').onclick = () => show(1);
 $('#B2').onclick = () => show(2);
+$('#B3').onclick = () => { S.calM = 0; show(3); };
 $('#brand').onclick = openSettings;
 renderDock();
 show(+(Q.get('v') || localStorage.getItem(LS_VIEW) || 1));
@@ -462,6 +517,7 @@ boot().then(() => {
   if (sh === 'add') openEditWatch();
   if (sh === 'watch') openWatch(Q.get('w') || S.cur);
   if (sh === 'trend') openTrend(Q.get('w') || S.cur);
+  if (sh === 'day') openDay(dayStart(Date.now()));
 });
 tickHands(id => S.watches.find(w => w.id === id));
 // 回到 App 時更新（每分鐘也重算一次，讓偏差、剩餘動力跟著走）
