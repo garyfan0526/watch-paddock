@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 22;
+const APP_V = 23;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -143,6 +143,21 @@ function pages(box, els, cls, dots, key) {
   if (key && S[key]) { box.scrollLeft = S[key] * box.clientWidth; }
   mark();
 }
+// 手機總覽：錶名只有 1 行的，機芯那行往上補到第 2 行、空行移到下面（同一排提醒標示、日差仍對齊）
+function fitNames() {
+  const cs = [...document.querySelectorAll('#G .card')].filter(cd => cd.offsetParent);
+  cs.forEach(cd => { cd.classList.remove('one'); cd.querySelector('.model').style.paddingBottom = ''; });
+  if (!cs.length || innerWidth > 700) return;
+  const nh = cd => cd.querySelector('.name').getBoundingClientRect().height;
+  const full = Math.max(...cs.map(nh));   // 2 行錶名的高度
+  cs.forEach(cd => {
+    const r = document.createRange(); r.selectNodeContents(cd.querySelector('.name > span'));
+    if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) return;
+    cd.classList.add('one');
+    cd.querySelector('.model').style.paddingBottom = Math.max(0, full - nh(cd)) + 'px';
+  });
+}
+addEventListener('resize', fitNames);
 const goPage = (box, i) => { if (box.clientWidth) box.scrollLeft = i * box.clientWidth; };
 
 /* ───────── 提醒標示（Gary 12/10：錶名第一排右側、虛線外框）：已停＞快停＞日差異常＞該對時＞該保養，只顯示最急的一個 ───────── */
@@ -199,6 +214,7 @@ function render() {
     mountGauge($('.g', c), w); return c;
   });
   pages(G, cards, 'gp', $('#GD'), 'pg1');
+  fitNames();
   if (!list.length) G.innerHTML = '<div class="empty">—</div>';
   $('#V1').classList.toggle('paged', cards.length > PER);
   if (!S.cur || !list.find(w => w.id === S.cur)) S.cur = list[0] && list[0].id;
@@ -318,7 +334,7 @@ function openDay(t) {
 function show(v) {
   S.view = v;
   [1, 2, 3].forEach(k => { $('#V' + k).classList.toggle('on', v === k); $('#B' + k).classList.toggle('on', v === k); });
-  if (v === 1) goPage($('#G'), S.pg1 || 0);
+  if (v === 1) { goPage($('#G'), S.pg1 || 0); fitNames(); }
   if (v === 2) renderOne();
   if (v === 3) renderCal();
   localStorage.setItem(LS_VIEW, v);

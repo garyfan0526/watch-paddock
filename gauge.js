@@ -132,7 +132,7 @@ const CASE = { spb381: [42.0, 350.5], prx: [40, 362], expedition: [41, 403.5], s
 const caseScale = w => { const c = CASE[w.id]; return c && w.img ? (c[0] * 380 / 42.5) / c[1] : 1; };
 function gaugeSVG(w, uid, opts = {}) {
   const o = Object.assign({ numbers: true, readout: false }, opts);
-  // 石英錶刻度環用 s/月（日差太小）；智慧錶不畫刻度環
+  // 石英錶刻度環用 s/月（日差太小）；智慧錶照樣畫刻度環，只是沒有日差指針（12/11 Gary）
   const C = 600, Rr = 560, SW = 135, Q = w.mv === 'quartz', rate = !w.stats || w.stats.rate == null ? null : Q ? w.stats.rate * 30 : w.stats.rate;
   const ang = v => Math.max(-1, Math.min(1, v / RATE_MAX)) * SW;
   let ring = `<path d="${arc(C, C, Rr, -SW, SW)}" stroke="#2b211a" stroke-width="12" fill="none"/>`;
@@ -145,7 +145,6 @@ function gaugeSVG(w, uid, opts = {}) {
       ring += `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="central" style="font:500 36px 'Playfair Display';fill:#b59a74">${v > 0 ? '+' + v : v}</text>`;
     }
   }
-  if (w.mv === 'smart') ring = '';
   if (rate != null && w.mv !== 'smart') {
     const a = ang(rate);
     ring += `<path d="${arc(C, C, Rr, 0, a)}" stroke="#a8834c" stroke-width="12" fill="none"/>`;
