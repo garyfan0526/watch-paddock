@@ -244,3 +244,15 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
 .wst-r b { width: 26px; text-align: right; font: 700 15px 'Playfair Display'; color: var(--fg); }
 @media (min-width: 900px) { .wst-d i { height: 18px; } .wst-r b { font-size: 18px; width: 32px; } }
 
+
+/* 手機日曆頁壓縮（12/11）：配戴統計 4 支不用往下滑就看得到 */
+@media (max-width: 700px) {
+  .cal { padding-top: 0; }
+  .cal-h { margin: 0 0 4px; }
+  .cal-g { gap: 3px; } .cal-g.wk span { padding-bottom: 0; }
+  .cal-g .c { height: 42px; gap: 2px; padding-top: 3px; }
+  .sug { margin-top: 8px; padding: 6px 12px; gap: 10px; } .sug .face { width: 34px !important; height: 34px !important; }
+  .sug .n { font-size: 15px; } .sug .dd b { font-size: 22px; }
+  .wst { margin-top: 8px; padding: 8px 12px; } .wst-h { margin-bottom: 2px; }
+  .wst-r { margin: 5px 0; } .wst-r .face { width: 22px !important; height: 22px !important; } .wst-d i { height: 12px; }
+}
