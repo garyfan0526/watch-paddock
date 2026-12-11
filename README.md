@@ -2,13 +2,15 @@
 
 機械錶精準度紀錄：對時算偏差與日差、記上鍊／配戴／調時間，首頁用 AI 生成的錶圖做成儀表板。網頁＋iPhone（加入主畫面）。規劃與決策見 `PLAN.md`。
 
-## 目前狀態（2026-12-10）
+## 目前狀態（2026-12-11，前端 v23、後端第 4 版）
 - 第一階段程式完成：錶款管理（新增、編輯、移除）、對時量測、調時間切段、日差計算、儀表板首頁（總覽／單錶），上鍊與配戴也已經可以記錄。
-- 已在本機示範模式測過：`tests/stats.test.js`（日差計算 8 項）、`tests/ui.html`（操作流程 19 項）全部通過。
+- 已在本機示範模式測過：`tests/stats.test.js`（日差計算 8 項）、`tests/ui.html`（操作流程 54 項，12/11 v22 時）全部通過。
 - ✅ 已部署（2026-12-10）：前端 https://garyfan0526.github.io/watch-paddock/ （repo garyfan0526/watch-paddock）；後端 Apps Script「Watch Paddock API」在 **beeckham03** 帳號，部署 ID `AKfycbzMxqbo…`（寫在 `app.js` 的 `DEFAULT_API_URL`），試算表「Watch Paddock」、雲端硬碟「Watch Paddock 錶圖」；PASSCODE 由 Gary 自己設在指令碼屬性。
 - 更新後端：編輯器貼新 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本「建立新版本」→ 部署（網址不變）。第一次「新增部署作業」的授權視窗打不開，取消後改從「管理部署作業 → 建立部署作業」就成功。
 - 待做：iPhone 加到主畫面實測。
 - 2026-12-11（v22）：錶盒 7 支（機械 4＋石英 2：浪琴 HydroConquest、G-SHOCK GM-2100＋Apple Watch S5）。錶款多一欄 `mv` 機芯類型（空白＝自動上鍊、manual、quartz、smart）。一頁 4 支往右滑（總覽、單錶選錶列、配戴統計），機械錶排前、石英其次、智慧錶最後。石英：日差 s/月、沒有動力／上鍊、單錶顯示電池年數、該換電池（CASIO 官方 3 年，其他先 3 年）、對時提醒 30 天。智慧錶：只記配戴，不提醒、不進「今天戴」。指針樣式 `lghc`（浪琴）、`gsk`（GM-2100，沒有秒針）照官網大圖畫。
+- 2026-12-11（v23）：Apple Watch 刻度環加回（不作動）；手機總覽錶名固定 2 行、1 行的把系列／機芯補上第 2 行（`fitNames()` 量實際行數）。
+- 後端第 4 版只多了 `WATCH_COLS` 最後的 `mv`；試算表「錶款」W1 標題 mv，第 6～8 列是 longines／gshock／applewatch（錶圖用 `assets/` 路徑、cx/cy/R 已量好）。
 
 ## 本機看畫面
 - 直接用瀏覽器開 `index.html?demo=1`（示範資料，存在瀏覽器 localStorage 的 `wp.demo`，清掉就重新產生）。
@@ -26,13 +28,13 @@
 | `app.js` | 主程式：資料存取（後端或本機）、總覽／單錶、底部工具列、記錄／結果／新增錶／紀錄列表／設定視窗 |
 | `stats.js` | 日差計算（純計算，node 可測） |
 | `gauge.js` | 錶盤指針（各錶款樣式、GMT 針）、日差刻度環、即時走時 |
-| `assets/*.png` | 4 隻錶的去背錶圖（Gemini 生成，無指針，1024 見方） |
+| `assets/*.png` | 7 支錶的去背錶圖（1024 見方；機械錶與浪琴、GM-2100 為 Gemini 生成無指針，Apple Watch 是錶面截圖） |
 | `icon.png` | 加入主畫面的圖示 |
 | `apps-script/` | 後端 `Code.gs`＋`appsscript.json` |
 | `_preview/` | 設計預覽（不推上 GitHub） |
 
 ### 資料（Google 試算表「Watch Paddock」）
-- **錶款**：品牌、型號、系列、機芯、動力儲存、官方精準度、錶圖（內建 `assets/` 路徑或 Drive 圖）、指針中心 `cx/cy` 與錶盤半徑 `R`（1024 座標）、指針樣式 `style`、是否畫指針 `hands`、GMT 時區 `gmtTz`、購入日、`retired`（移除＝1，紀錄保留）
+- **錶款**：機芯類型 `mv`（空白＝自動、manual、quartz、smart）、品牌、型號、系列、機芯、動力儲存、官方精準度、錶圖（內建 `assets/` 路徑或 Drive 圖）、指針中心 `cx/cy` 與錶盤半徑 `R`（1024 座標）、指針樣式 `style`、是否畫指針 `hands`、GMT 時區 `gmtTz`、購入日、`retired`（移除＝1，紀錄保留）
 - **紀錄**：`type` = sync 對時／set 調時間／wind 上鍊／wear 配戴；`at` 時間（ISO）、`offset` 偏差秒、`watchTime` 錶上時間、`reset`（對時後已調準＝1）、`hours` 配戴時數、`turns` 上鍊圈數
 
 ### 計算規則（`stats.js`）
