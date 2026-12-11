@@ -1,6 +1,6 @@
 // Watch Paddock — 錶盤指針＋日差儀表（胡桃木風）
 const RATE_MAX = 30;
-const PAL = ['#e3bf7f', '#e0954a', '#d0603f'];                       // ±10 內／±20 內／超過
+const PAL = ['#e3bf7f', '#c08d55', '#a5683c'];                       // ±10 內 黃銅／±20 內 干邑皮／超過 深焦皮（12/11 改主題色）
 const rateColor = v => v == null ? '#b59a74' : PAL[Math.abs(v) <= 10 ? 0 : Math.abs(v) <= 20 ? 1 : 2];
 const fmtRate = v => v == null ? '—' : (v > 0.05 ? '+' : v < -0.05 ? '−' : '±') + Math.abs(v).toFixed(1);
 function fmtOffset(s) {
