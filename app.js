@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 23;
+const APP_V = 24;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -428,7 +428,7 @@ function bodySync(wid) {
   // 預填：推算錶上時間的下一個整分（離整分不到 8 秒就再下一分）
   const est = new Date(Date.now() + (w.stats.offsetAt(Date.now()) || 0) * 1000 + 8000);
   est.setSeconds(0, 0); est.setMinutes(est.getMinutes() + 1);
-  $('#body').innerHTML = `<div class="lbl" style="text-align:center">錶上時間</div>
+  $('#body').innerHTML = lastLine(wid, 'sync', '對時', e => ` · ${fmtOffset(+e.offset)}`) + `<div class="lbl" style="text-align:center">錶上時間</div>
     <div class="tin">${wheelHTML('hh', 24)}<span class="col">:</span>${wheelHTML('mm', 60)}<span class="col">:</span><div class="box">00</div></div>
     <div class="phone">手機 <span id="phc"></span></div>
     <button class="tap" id="tap">秒針歸0</button>`;
@@ -468,8 +468,7 @@ async function save(btn, ev, replace = []) {
 const timeField = (id, label, ms) => `<div class="f full"><div class="lbl">${label}</div><input type="datetime-local" id="${id}" value="${localInput(ms)}"></div>`;
 const readTime = id => { const v = $('#' + id).value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; };
 function bodyWind(wid) {
-  const done = todayOf(wid, 'wind');
-  $('#body').innerHTML = (done.length ? `<div class="kv today"><span>今天已上鍊</span><b>${done.map(e => hm(e.at) + (e.turns ? ` · ${e.turns} 圈` : '')).join('　')}</b></div>` : '') + `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
+  $('#body').innerHTML = lastLine(wid, 'wind', '上鍊', e => e.turns ? ` · ${e.turns} 圈` : '') + `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
     <div class="f full"><div class="lbl">圈數</div><input id="turns" inputmode="numeric" placeholder="40"></div></div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
@@ -478,6 +477,15 @@ function bodyWind(wid) {
 // 今天這支錶已記過的配戴／上鍊（Gary 12/11：記完再點進來要看得到，免得忘記）
 const todayOf = (wid, type) => S.events.filter(e => e.watchId === wid && e.type === type && dayStart(Date.parse(e.at)) === dayStart(Date.now())).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 const hm = iso => { const d = new Date(iso); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+// 對時／上鍊／調時間（Gary 12/11）：今天記過就列今天的；今天沒記就顯示上一次
+function lastLine(wid, type, act, info) {
+  const done = todayOf(wid, type);
+  if (done.length) return `<div class="kv today"><span>今天已${act}</span><b>${done.map(e => hm(e.at) + info(e)).join('　')}</b></div>`;
+  const e = S.events.filter(x => x.watchId === wid && x.type === type).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  if (!e) return '';
+  const d = new Date(e.at);
+  return `<div class="kv today"><span>上次${act}</span><b>${d.getMonth() + 1}/${d.getDate()} ${hm(e.at)}${info(e)}</b></div>`;
+}
 function bodyWear(wid) {
   const now = Date.now(), d = new Date(now); d.setHours(8, 0, 0, 0);
   const start = d.getTime() < now - 36e5 ? d.getTime() : now - 36e5;
@@ -491,7 +499,7 @@ function bodyWear(wid) {
     save($('#save'), { id: uid(), watchId: wid, type: 'wear', at: new Date(t).toISOString(), hours: String(h) }, old); };
 }
 function bodySet(wid) {
-  $('#body').innerHTML = `<div class="fg">${timeField('t', '調準的時間', Date.now())}</div>
+  $('#body').innerHTML = lastLine(wid, 'set', '調時間', () => '') + `<div class="fg">${timeField('t', '調準的時間', Date.now())}</div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
     save($('#save'), { id: uid(), watchId: wid, type: 'set', at: new Date(t).toISOString() }); };
