@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 13;
+const APP_V = 14;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -380,9 +380,10 @@ function showResult(wid, tapMs, watchTime, offset) {
   $('#again').onclick = () => openRecord('sync', wid);
   $('#save').onclick = () => save($('#save'), { id: uid(), watchId: wid, type: 'sync', at: new Date(tapMs).toISOString(), watchTime, offset: offset.toFixed(1), reset: reset ? '1' : '' });
 }
-async function save(btn, ev) {
+// replace：先刪掉這些舊紀錄再存（配戴同一天同一支只留一筆）
+async function save(btn, ev, replace = []) {
   btn.disabled = true; btn.textContent = '儲存中';
-  try { await Api.saveEvent(ev); closeSheet(); render(); toast('已記錄'); }
+  try { for (const e of replace) await Api.deleteEvent(e.id); await Api.saveEvent(ev); closeSheet(); render(); toast(replace.length ? '已更新' : '已記錄'); }
   catch (e) { btn.disabled = false; btn.textContent = '儲存'; toast(e.message, true); }
 }
 const timeField = (id, label, ms) => `<div class="f full"><div class="lbl">${label}</div><input type="datetime-local" id="${id}" value="${localInput(ms)}"></div>`;
@@ -407,7 +408,8 @@ function bodyWear(wid) {
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'), h = parseFloat($('#hrs').value);
     if (t == null || !(h > 0 && h <= 72)) return toast('時間或時數不對', true);
-    save($('#save'), { id: uid(), watchId: wid, type: 'wear', at: new Date(t).toISOString(), hours: String(h) }); };
+    const old = S.events.filter(e => e.watchId === wid && e.type === 'wear' && dayStart(Date.parse(e.at)) === dayStart(t));
+    save($('#save'), { id: uid(), watchId: wid, type: 'wear', at: new Date(t).toISOString(), hours: String(h) }, old); };
 }
 function bodySet(wid) {
   $('#body').innerHTML = `<div class="fg">${timeField('t', '調準的時間', Date.now())}</div>

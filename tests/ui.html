@@ -72,6 +72,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     qa('#dock button')[2].click(); await wait(50); q('#hrs').value = '2'; q('#save').click(); await wait(150);
     qa('#dock button')[2].click(); await wait(50);
     log(q('#body .kv.today') && /2h/.test(q('#body .kv.today').textContent), '配戴分頁顯示今天已記錄：' + (q('#body .kv.today') || {}).textContent);
+    q('#hrs').value = '3'; q('#save').click(); await wait(150);
+    const tw = W2.eval("todayOf(S.cur, 'wear')");
+    log(tw.length === 1 && tw[0].hours === '3', '同一天再記配戴會取代舊的：' + tw.map(e => e.hours + 'h').join(','));
+    qa('#dock button')[2].click(); await wait(50);
     W2.eval('closeSheet()');
     q('#B2').click(); await wait(50);
     // 提醒標示：快停、已停、日差異常、該保養
