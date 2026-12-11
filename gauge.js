@@ -102,6 +102,9 @@ function plainDial() {
 }
 
 // 儀表：外圈 −30 ~ +30 s/d；opts.numbers 刻度數字、opts.readout 下方日差數字
+// 照實際錶徑縮放錶圖（官網錶殼直徑 mm、照片裡錶殼半徑 px）；以 42.5mm 顯示成半徑 380px 為基準
+const CASE = { spb381: [42.0, 350.5], prx: [40, 362], expedition: [41, 403.5], srpd53: [42.5, 372.5] };
+const caseScale = w => { const c = CASE[w.id]; return c && w.img ? (c[0] * 380 / 42.5) / c[1] : 1; };
 function gaugeSVG(w, uid, opts = {}) {
   const o = Object.assign({ numbers: true, readout: false }, opts);
   const C = 600, Rr = 560, SW = 135, rate = w.stats ? w.stats.rate : null;
@@ -132,7 +135,7 @@ function gaugeSVG(w, uid, opts = {}) {
       <filter id="shadow-${uid}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="7" dy="10" stdDeviation="7" flood-opacity="0.55"/></filter>
       <filter id="ishadow-${uid}" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-opacity="0.35"/></filter>
     </defs>
-    ${ring}<g transform="translate(88 88)">${face}${hands}</g>${readout}
+    ${ring}<g transform="translate(88 88)"><g transform="translate(${+w.cx || 512} ${+w.cy || 512}) scale(${caseScale(w).toFixed(4)}) translate(${-(+w.cx || 512)} ${-(+w.cy || 512)})">${face}${hands}</g></g>${readout}
   </svg>`;
 }
 

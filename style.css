@@ -222,3 +222,13 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
 #V1 .name, #SL .wname { display: flex; align-items: flex-start; gap: 6px; } #V1 .name > span:first-child { flex: 1; min-width: 0; }
 #V1 .name .rb { margin-top: 1px; } #SL .wname { align-items: center; flex-wrap: wrap; gap: 10px; }
 @media (min-width: 900px) { .rb, .rb small { font-size: 12px; } .rb { padding: 2px 9px; } }
+
+/* 一天戴兩隻 */
+.cal-g .split { position: relative; width: 26px; height: 26px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px rgba(227,191,127,.35); }
+.cal-g .split .face { position: absolute; inset: 0; box-shadow: none !important; }
+.cal-g .split .face:first-child { clip-path: inset(0 50% 0 0); } .cal-g .split .face:last-child { clip-path: inset(0 0 0 50%); }
+.cal-g .split::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: #17110d; }
+.cal-g .pair { display: flex; gap: 1px; height: 26px; align-items: center; }
+@media (min-width: 900px) { .cal-g .split { width: 40px; height: 40px; } .cal-g .split .face { width: 40px !important; height: 40px !important; } .cal-g .pair .face { width: 30px !important; height: 30px !important; } .cal-g .pair { height: 40px; } }
+
+.kv.today { border-top: 0; border-bottom: 1px dashed #3a2c20; margin-bottom: 6px; } .kv.today b { color: var(--brass); font-size: 16px; }

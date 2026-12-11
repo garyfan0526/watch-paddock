@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 12;
+const APP_V = 13;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -96,6 +96,7 @@ function demoData() {
   pushW('spb381', 'wind', 21); pushW('prx', 'wind', 58); pushW('expedition', 'wear', 26, { hours: 10 }); pushW('srpd53', 'wear', 40, { hours: 8 });
   pushW('expedition', 'wear', 3, { hours: 3 });
   const rot = ['spb381', 'expedition', 'srpd53', 'spb381', 'expedition'];
+  [3, 6, 9].forEach(d => { const t = new Date(now - d * D); t.setHours(19, 0, 0, 0); ev.push({ id: uid(), watchId: d === 6 ? 'srpd53' : 'prx', type: 'wear', at: t.toISOString(), hours: '3' }); });
   for (let d = 2; d <= 34; d++) if (rnd() > 0.2) { const id = d > 13 && rnd() < 0.3 ? 'prx' : rot[Math.floor(rnd() * rot.length)]; const t = new Date(now - d * D); t.setHours(8, 30, 0, 0); ev.push({ id: uid(), watchId: id, type: 'wear', at: t.toISOString(), hours: '8' }); }
   return { watches: seedWatches(), events: ev };
 }
@@ -200,6 +201,14 @@ function face(w, s) {
   const R = +w.R || 300, cx = +w.cx || 512, cy = +w.cy || 512, k = 1024 / (2 * R);
   return `<span class="face" style="width:${s}px;height:${s}px;background-image:url('${w.img}');background-size:${(k * 100).toFixed(1)}%;background-position:${((cx - R) / (1024 - 2 * R) * 100).toFixed(1)}% ${((cy - R) / (1024 - 2 * R) * 100).toFixed(1)}%"></span>`;
 }
+// 一天戴兩隻：CAL2 = 'split' 一個錶面左右各半；'pair' 兩個小錶面並排（預覽用 ?c2= 切換）
+const CAL2 = Q.get('c2') || 'split';
+function dayFaces(ws) {
+  if (!ws.length) return '<em></em>';
+  if (ws.length === 1) return face(ws[0], 26);
+  if (CAL2 === 'pair') return `<span class="pair">${face(ws[0], 20)}${face(ws[1], 20)}</span>`;
+  return `<span class="split">${face(ws[0], 26)}${face(ws[1], 26)}</span>`;
+}
 function renderCal() {
   const V = $('#V3'); if (!V) return;
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + (S.calM || 0));
@@ -209,8 +218,8 @@ function renderCal() {
   for (let i = 0; i < lead; i++) g += '<span></span>';
   for (let d = 1; d <= nd; d++) {
     const t = new Date(y, m, d).getTime(), wr = wearsOn(t).filter(e => ids.has(e.watchId)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    const w = wr.length && watchOf(wr[0].watchId);
-    g += `<button class="c ${t === today ? 'td' : ''}" data-t="${t}" ${t > today ? 'disabled' : ''}><i>${d}</i>${w ? face(w, 26) : '<em></em>'}</button>`;
+    const ws2 = [...new Set(wr.map(e => e.watchId))].map(watchOf).filter(Boolean).reverse();   // 先戴的在左
+    g += `<button class="c ${t === today ? 'td' : ''}" data-t="${t}" ${t > today ? 'disabled' : ''}><i>${d}</i>${dayFaces(ws2)}</button>`;
   }
   const last = id => Math.max(0, ...S.events.filter(e => e.type === 'wear' && e.watchId === id).map(e => Date.parse(e.at)));
   const off = id => { const l = last(id); return l ? Math.round((today - dayStart(l)) / DAYMS) : null; };
@@ -233,8 +242,9 @@ function openDay(t) {
   bindClose();
   document.querySelectorAll('.pk').forEach(b => b.onclick = () => {
     // 先改畫面再背景存檔（後端一來一回要好幾秒，等它會像卡住）；存失敗就提示並重抓雲端資料
+    // 每支各自切換：點沒選的＝加上（同一天可以兩支），點已選的＝取消
     const id = b.dataset.id, was = on.has(id);
-    const dels = wearsOn(t).filter(e => !was || e.watchId === id);
+    const dels = was ? wearsOn(t).filter(e => e.watchId === id) : [];
     const add = was ? null : { id: uid(), watchId: id, type: 'wear', at: new Date(Math.min(t + 8 * 36e5, Date.now() - 6e4)).toISOString(), hours: '8' };
     S.events = S.events.filter(e => !dels.includes(e)); if (add) S.events.push(add);
     if (!online()) Api.persist();
@@ -378,16 +388,21 @@ async function save(btn, ev) {
 const timeField = (id, label, ms) => `<div class="f full"><div class="lbl">${label}</div><input type="datetime-local" id="${id}" value="${localInput(ms)}"></div>`;
 const readTime = id => { const v = $('#' + id).value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; };
 function bodyWind(wid) {
-  $('#body').innerHTML = `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
+  const done = todayOf(wid, 'wind');
+  $('#body').innerHTML = (done.length ? `<div class="kv today"><span>今天已上鍊</span><b>${done.map(e => hm(e.at) + (e.turns ? ` · ${e.turns} 圈` : '')).join('　')}</b></div>` : '') + `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
     <div class="f full"><div class="lbl">圈數</div><input id="turns" inputmode="numeric" placeholder="40"></div></div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
     save($('#save'), { id: uid(), watchId: wid, type: 'wind', at: new Date(t).toISOString(), turns: $('#turns').value.replace(/\D/g, '') }); };
 }
+// 今天這支錶已記過的配戴／上鍊（Gary 12/11：記完再點進來要看得到，免得忘記）
+const todayOf = (wid, type) => S.events.filter(e => e.watchId === wid && e.type === type && dayStart(Date.parse(e.at)) === dayStart(Date.now())).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+const hm = iso => { const d = new Date(iso); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 function bodyWear(wid) {
   const now = Date.now(), d = new Date(now); d.setHours(8, 0, 0, 0);
   const start = d.getTime() < now - 36e5 ? d.getTime() : now - 36e5;
-  $('#body').innerHTML = `<div class="fg">${timeField('t', '開始戴', start)}
+  const done = todayOf(wid, 'wear');
+  $('#body').innerHTML = (done.length ? `<div class="kv today"><span>今天已記錄</span><b>${done.map(e => `${hm(e.at)} · ${e.hours}h`).join('　')}</b></div>` : '') + `<div class="fg">${timeField('t', '開始戴', start)}
     <div class="f full"><div class="lbl">戴了幾小時</div><input id="hrs" inputmode="decimal" value="${Math.max(1, Math.round((now - start) / 36e5))}"></div></div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'), h = parseFloat($('#hrs').value);
