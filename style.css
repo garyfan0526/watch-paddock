@@ -250,9 +250,9 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
   .cal { padding-top: 0; }
   .cal-h { margin: 0 0 4px; }
   .cal-g { gap: 3px; } .cal-g.wk span { padding-bottom: 0; }
-  .cal-g .c { height: 42px; gap: 2px; padding-top: 3px; }
+  .cal-g .c { height: 50px; gap: 3px; padding-top: 4px; overflow: hidden; } .cal-g .c i { line-height: 11px; height: 11px; }   /* iPhone 字高較高，42px 會讓錶面壓到框外 */
   .sug { margin-top: 8px; padding: 6px 12px; gap: 10px; } .sug .face { width: 34px !important; height: 34px !important; }
   .sug .n { font-size: 15px; } .sug .dd b { font-size: 22px; }
   .wst { margin-top: 8px; padding: 8px 12px; } .wst-h { margin-bottom: 2px; }
-  .wst-r { margin: 5px 0; } .wst-r .face { width: 22px !important; height: 22px !important; } .wst-d i { height: 12px; }
+  .wst-r { margin: 6px 0; } .wst-r .face { width: 24px !important; height: 24px !important; } .wst-d i { height: 13px; }
 }
