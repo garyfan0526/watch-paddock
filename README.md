@@ -2,7 +2,7 @@
 
 機械錶精準度紀錄：對時算偏差與日差、記上鍊／配戴／調時間，首頁用 AI 生成的錶圖做成儀表板。網頁＋iPhone（加入主畫面）。規劃與決策見 `PLAN.md`。
 
-## 目前狀態（2026-12-11，前端 v23、後端第 4 版）
+## 目前狀態（2026-12-11，前端 v24、後端第 4 版）
 - 第一階段程式完成：錶款管理（新增、編輯、移除）、對時量測、調時間切段、日差計算、儀表板首頁（總覽／單錶），上鍊與配戴也已經可以記錄。
 - 已在本機示範模式測過：`tests/stats.test.js`（日差計算 8 項）、`tests/ui.html`（操作流程 54 項，12/11 v22 時）全部通過。
 - ✅ 已部署（2026-12-10）：前端 https://garyfan0526.github.io/watch-paddock/ （repo garyfan0526/watch-paddock）；後端 Apps Script「Watch Paddock API」在 **beeckham03** 帳號，部署 ID `AKfycbzMxqbo…`（寫在 `app.js` 的 `DEFAULT_API_URL`），試算表「Watch Paddock」、雲端硬碟「Watch Paddock 錶圖」；PASSCODE 由 Gary 自己設在指令碼屬性。
