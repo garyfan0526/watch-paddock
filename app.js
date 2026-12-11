@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 21;
+const APP_V = 22;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,10 +103,18 @@ function demoData() {
 
 /* ───────── 計算 ───────── */
 const live = () => S.watches.filter(w => !(+w.retired));
+// 機芯類型（12/11）：空白＝自動上鍊（舊資料）、manual 手上鍊、quartz 石英、smart 智慧錶
+const MV_NAME = { auto: '自動上鍊', manual: '手上鍊', quartz: '石英', smart: '智慧錶' };
+const isQ = w => w.mv === 'quartz', isSm = w => w.mv === 'smart', isMech = w => !isQ(w) && !isSm(w);
+const mvGrp = w => isSm(w) ? 2 : isQ(w) ? 1 : 0;
+// 石英錶日差太小，改用 s/月 顯示
+const rateOf = (w, r = w.stats.rate) => r == null ? null : isQ(w) ? r * 30 : r;
+const unitOf = w => isQ(w) ? 's/月' : 's/d';
 const evOf = id => S.events.filter(e => e.watchId === id);
 function withStats(w) { w.stats = Stats.watchStats(evOf(w.id), Date.now(), +w.pr); return w; }
 const sorted = () => live().map(withStats).sort((a, b) => {
-  const ra = a.stats.rate, rb = b.stats.rate;
+  if (mvGrp(a) !== mvGrp(b)) return mvGrp(a) - mvGrp(b);   // 機械錶在前、石英其次、智慧錶最後
+  const ra = rateOf(a), rb = rateOf(b);
   if (ra == null && rb == null) return 0; if (ra == null) return 1; if (rb == null) return -1;
   return Math.abs(ra) - Math.abs(rb);
 });
@@ -123,20 +131,37 @@ const hrs = l => l == null ? '—' : Math.round(l) + 'h';
 
 /* ───────── 畫面 ───────── */
 
+// 一頁 4 支，超過往右滑（12/11）：總覽、單錶選錶列、配戴統計都一樣；下面小圓點是第幾頁
+const PER = 4;
+function pages(box, els, cls, dots, key) {
+  box.innerHTML = '';
+  for (let p = 0; p < els.length; p += PER) { const pg = document.createElement('div'); pg.className = cls; els.slice(p, p + PER).forEach(e => pg.appendChild(e)); box.appendChild(pg); }
+  const n = Math.ceil(els.length / PER);
+  dots.innerHTML = n > 1 ? Array.from({ length: n }, () => '<i></i>').join('') : '';
+  const mark = () => { const i = box.clientWidth ? Math.round(box.scrollLeft / box.clientWidth) : (key && S[key]) || 0; if (key && box.clientWidth) S[key] = i; [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i)); };
+  box.onscroll = mark;
+  if (key && S[key]) { box.scrollLeft = S[key] * box.clientWidth; }
+  mark();
+}
+const goPage = (box, i) => { if (box.clientWidth) box.scrollLeft = i * box.clientWidth; };
+
 /* ───────── 提醒標示（Gary 12/10：錶名第一排右側、虛線外框）：已停＞快停＞日差異常＞該對時＞該保養，只顯示最急的一個 ───────── */
 // 保養（洗油）間隔：Seiko 官方建議 3～4 年、Tissot 4～5 年（取下限提早提醒）；Hamilton 官方說無固定間隔，其他品牌一律 5 年
 const SERVICE_YEARS = { SEIKO: 3, TISSOT: 4 };
-const SYNC_DAYS = 3;
+const SYNC_DAYS = 3, SYNC_DAYS_Q = 30;
+// 石英錶換電池：CASIO 官方電池壽命約 3 年；其他品牌先一律 3 年
+const BATTERY_YEARS = { CASIO: 3 };
 const lastSync = id => Math.max(0, ...S.events.filter(e => e.watchId === id && e.type === 'sync').map(e => Date.parse(e.at)));
 function syncDue(w) {
   const ls = lastSync(w.id), worn = S.events.some(e => e.watchId === w.id && e.type === 'wear' && Date.parse(e.at) > ls);
   if (!ls) return { days: null };
   const days = Math.floor((Date.now() - ls) / DAYMS);
-  return days >= SYNC_DAYS && worn ? { days } : null;
+  return days >= (isQ(w) ? SYNC_DAYS_Q : SYNC_DAYS) && worn ? { days } : null;
 }
 function reminder(w) {
+  if (isSm(w)) return null;   // 智慧錶自己對時、每天充電，不提醒
   const st = w.stats, pr = +w.pr;
-  if (st.left != null && pr) {
+  if (isMech(w) && st.left != null && pr) {
     if (st.left <= 0) return { cls: 'stop', t: '已停' };
     if (st.left / pr < 0.25) return { cls: 'warn', t: '快停', v: Math.round(st.left) + 'h' };
   }
@@ -144,16 +169,16 @@ function reminder(w) {
   for (let i = pts.length - 1; i > 0; i--) {
     const a = pts[i - 1], b = pts[i];
     if (b.t - a.t < 216e5) continue;
-    const r = (b.o - a.o) / ((b.t - a.t) / 864e5), sp = +w.specPlus || 0, sm = +w.specMinus || 0;
-    if (((sp || sm) && (r > sp || r < -sm)) || (st.rate != null && Math.abs(r - st.rate) >= 10)) return { cls: 'odd', t: '日差異常', v: fmtRate(r) };
+    const r = (b.o - a.o) / ((b.t - a.t) / 864e5), sp = +w.specPlus || 0, sm = +w.specMinus || 0, rk = rateOf(w, r);   // 石英錶的官方精準度是 s/月
+    if (((sp || sm) && (rk > sp || rk < -sm)) || (st.rate != null && Math.abs(r - st.rate) >= 10)) return { cls: 'odd', t: '日差異常', v: fmtRate(rk) };
     break;
   }
   // 該對時（12/11）：上次對時超過 3 天、而且之後有戴過；從沒對時過也提醒（算不出日差）
   { const sd = syncDue(w); if (sd) return { cls: 'sync', t: '該對時', v: sd.days != null ? sd.days + '天' : '' }; }
   const base = Date.parse(w.lastService || w.purchase || '');
-  if (!isNaN(base)) { const y = SERVICE_YEARS[String(w.brand || '').toUpperCase()] || 5;
+  if (!isNaN(base)) { const B = String(w.brand || '').toUpperCase(), y = isQ(w) ? BATTERY_YEARS[B] || 3 : SERVICE_YEARS[B] || 5;
     const due = new Date(base); due.setFullYear(due.getFullYear() + y);
-    if (Date.now() >= due.getTime()) return { cls: 'svc', t: '該保養' }; }
+    if (Date.now() >= due.getTime()) return { cls: 'svc', t: isQ(w) ? '該換電池' : '該保養' }; }
   return null;
 }
 const remPill = w => { const r = reminder(w); return r ? `<span class="rb ${r.cls}">${r.t}${r.v ? ` <small>${r.v}</small>` : ''}</span>` : ''; };
@@ -163,24 +188,28 @@ function render() {
   const G = $('#G');
   G.innerHTML = '';
   if (!list.length) G.innerHTML = '<div class="empty">—</div>';
-  list.forEach(w => {
-    const c = document.createElement('div'); c.className = 'card pad';
+  const cards = list.map(w => {
+    const c = document.createElement('div'); c.className = 'card pad'; c.dataset.id = w.id;
     c.innerHTML = `<div class="g"></div><div>
       <div class="name"><span>${esc(w.name)}</span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div>
-      <div class="big" style="color:${rateColor(w.stats.rate)}">${fmtRate(w.stats.rate)}<span class="sd">s/d</span></div>
-      <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(Date.now()))}</span></div>
-      <div class="row"><span>剩餘動力</span><span>${bar(w)}<span class="v">${hrs(w.stats.left)}</span></span></div></div>`;
+      ${isSm(w) ? '' : `<div class="big" style="color:${rateColor(rateOf(w))}">${fmtRate(rateOf(w))}<span class="sd">${unitOf(w)}</span></div>
+      <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(Date.now()))}</span></div>`}
+      ${isMech(w) ? `<div class="row"><span>剩餘動力</span><span>${bar(w)}<span class="v">${hrs(w.stats.left)}</span></span></div>` : ''}</div>`;
     c.onclick = () => { S.cur = w.id; show(2); };
-    G.appendChild(c); mountGauge($('.g', c), w);
+    mountGauge($('.g', c), w); return c;
   });
+  pages(G, cards, 'gp', $('#GD'), 'pg1');
+  if (!list.length) G.innerHTML = '<div class="empty">—</div>';
+  $('#V1').classList.toggle('paged', cards.length > PER);
   if (!S.cur || !list.find(w => w.id === S.cur)) S.cur = list[0] && list[0].id;
-  const TR = $('#TR'); TR.innerHTML = '';
-  list.forEach(w => {
+  const thumbs = list.map(w => {
     const t = document.createElement('div'); t.className = 'th'; t.dataset.id = w.id;
     t.innerHTML = `<div class="g"></div><div class="n">${esc(shortName(w))}</div>`;
     t.onclick = () => { S.cur = w.id; renderOne(); };
-    TR.appendChild(t); mountGauge($('.g', t), w, { numbers: false, readout: true });
+    mountGauge($('.g', t), w, { numbers: false, readout: true }); return t;
   });
+  pages($('#TR'), thumbs, 'tp', $('#TD'));
+  $('#V2').classList.toggle('paged', thumbs.length > PER);
   renderOne();
   renderCal();
 }
@@ -190,16 +219,23 @@ function renderOne() {
   withStats(w);
   const st = w.stats;
   mountGauge($('#GM'), w);
-  $('#SL').innerHTML = `<div><div class="wname" id="wname"><span>${esc(w.name)} <span class="chev">›</span></span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div></div>
-    <div id="rateBtn" class="tapable"><div class="lab">日差 <span class="chev">›</span></div><div class="huge" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}<span class="unit">s/d</span></div>
-      ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(st.rate7)}</span></div>` : ''}</div>
+  const nameBox = `<div><div class="wname" id="wname"><span>${esc(w.name)} <span class="chev">›</span></span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div></div>`;
+  if (isSm(w)) { $('#SL').innerHTML = nameBox + '<div></div><div></div>'; $('#SR').innerHTML = '<div></div><div></div><div></div>'; }
+  else {
+    $('#SL').innerHTML = nameBox + `
+    <div id="rateBtn" class="tapable"><div class="lab">日差 <span class="chev">›</span></div><div class="huge" style="color:${rateColor(rateOf(w))}">${fmtRate(rateOf(w))}<span class="unit">${unitOf(w)}</span></div>
+      ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(rateOf(w, st.rate7))}</span></div>` : ''}</div>
     <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(Date.now()))}</div></div>`;
-  $('#SR').innerHTML = `<div><div class="lab">剩餘動力</div><div class="huge num">${st.left == null ? '—' : Math.round(st.left)}<span class="unit">h</span></div></div>
+    if (isQ(w)) { const bt = Date.parse(w.lastService || w.purchase || '');   // 石英：電池用了幾年（從上次換電池，沒填就從購入日）
+      $('#SR').innerHTML = `<div><div class="lab">電池</div><div class="huge num">${isNaN(bt) ? '—' : ((Date.now() - bt) / (365.25 * DAYMS)).toFixed(1)}<span class="unit">年</span></div></div><div></div><div></div>`; }
+    else $('#SR').innerHTML = `<div><div class="lab">剩餘動力</div><div class="huge num">${st.left == null ? '—' : Math.round(st.left)}<span class="unit">h</span></div></div>
     <div>${bar(w, 'width:140px;height:6px')}</div>
     <div><div class="lab">動力儲存</div><div class="mid num">${+w.pr || '—'}<span class="unit">h</span></div></div>`;
+    $('#rateBtn').onclick = () => openTrend(w.id);
+  }
   $('#wname').onclick = () => openWatch(w.id);
-  $('#rateBtn').onclick = () => openTrend(w.id);
-  document.querySelectorAll('.th').forEach(t => t.classList.toggle('on', t.dataset.id === S.cur));
+  const ths = [...document.querySelectorAll('#TR .th')]; ths.forEach(t => t.classList.toggle('on', t.dataset.id === S.cur));
+  const k = ths.findIndex(t => t.dataset.id === S.cur); if (k >= 0) goPage($('#TR'), Math.floor(k / PER));
 }
 
 /* ───────── 配戴日曆（Gary 12/10 選 A）：月曆格放當天戴的錶，點日期選那天戴哪支；下方建議最久沒戴的錶 ───────── */
@@ -220,14 +256,16 @@ function dayFaces(ws) {
   return `<span class="split">${face(ws[0], 26)}${face(ws[1], 26)}</span>`;
 }
 // 配戴統計（12/11 選 C）：近 30 天每支一列，有戴的那天亮一格，右邊是天數；顏色用主題色照錶盒順序
-const STAT_PAL = ['#e3bf7f', '#b4834c', '#8b6b47', '#d8c7a4'];
+const STAT_PAL = ['#e3bf7f', '#b4834c', '#8b6b47', '#d8c7a4', '#a5683c', '#a39a86', '#f2dcae'];
 function wearStats(today) {
   const N = 30, ws = live(); if (!ws.length) return '';
   const on = {}; S.events.forEach(e => { if (e.type === 'wear') { const t = dayStart(Date.parse(e.at)); if (t > today - N * DAYMS && t <= today) (on[e.watchId] = on[e.watchId] || new Set()).add(t); } });
   const rows = ws.map((w, i) => ({ w, c: STAT_PAL[i % STAT_PAL.length], n: (on[w.id] || new Set()).size })).sort((a, b) => b.n - a.n);
-  return `<div class="wst"><div class="wst-h"><span>配戴統計</span><small>近 30 天</small></div>${rows.map(r => {
+  const html = rows.map(r => {
     let d = ''; for (let i = N - 1; i >= 0; i--) d += `<i${on[r.w.id] && on[r.w.id].has(today - i * DAYMS) ? ` style="background:${r.c}"` : ''}></i>`;
-    return `<div class="wst-r">${face(r.w, 26)}<div class="wst-d">${d}</div><b>${r.n}</b></div>`; }).join('')}</div>`;
+    return `<div class="wst-r">${face(r.w, 26)}<div class="wst-d">${d}</div><b>${r.n}</b></div>`; });
+  let pg = ''; for (let p = 0; p < html.length; p += PER) pg += `<div class="wpg">${html.slice(p, p + PER).join('')}</div>`;
+  return `<div class="wst"><div class="wst-h"><span>配戴統計</span><small>近 30 天</small></div><div class="wsc" id="WS">${pg}</div><div class="dots" id="WD"></div></div>`;
 }
 function renderCal() {
   const V = $('#V3'); if (!V) return;
@@ -243,7 +281,7 @@ function renderCal() {
   }
   const last = id => Math.max(0, ...S.events.filter(e => e.type === 'wear' && e.watchId === id).map(e => Date.parse(e.at)));
   const off = id => { const l = last(id); return l ? Math.round((today - dayStart(l)) / DAYMS) : null; };
-  const pick = live().slice().sort((a, b) => (off(b.id) ?? 1e9) - (off(a.id) ?? 1e9))[0];
+  const pick = live().filter(w => !isSm(w)).sort((a, b) => (off(b.id) ?? 1e9) - (off(a.id) ?? 1e9))[0];
   V.innerHTML = `<div class="cal">
     <div class="cal-h"><button class="arr" id="cp">‹</button><span class="mt">${y} / ${m + 1}</span><button class="arr" id="cn" ${S.calM >= 0 ? 'disabled' : ''}>›</button></div>
     <div class="cal-g wk">${'日一二三四五六'.split('').map(c => `<span>${c}</span>`).join('')}</div>
@@ -252,13 +290,14 @@ function renderCal() {
   $('#cp').onclick = () => { S.calM = (S.calM || 0) - 1; renderCal(); };
   $('#cn').onclick = () => { S.calM = Math.min(0, (S.calM || 0) + 1); renderCal(); };
   V.querySelectorAll('.c').forEach(b => b.onclick = () => openDay(+b.dataset.t));
+  const WS = $('#WS'); if (WS) pages(WS, [...WS.querySelectorAll('.wst-r')], 'wpg', $('#WD'));
 }
 // 點日期：選那天戴哪支。每支各自切換：點已選的＝取消、點沒選的＝加上（同一天可兩支）；新紀錄記 08:00 起戴 8 小時
 let syncQ = Promise.resolve();
 function openDay(t) {
   const d = new Date(t), on = new Set(wearsOn(t).map(e => e.watchId));
   openSheet(head(`${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`) +
-    `<div class="pks">${live().map(w => `<button class="pk ${on.has(w.id) ? 'on' : ''}" data-id="${w.id}">${face(w, 84)}<b>${esc(shortName(w))}</b></button>`).join('')}</div>`);
+    `<div class="pks ${live().length > PER ? 'many' : ''}">${live().map(w => `<button class="pk ${on.has(w.id) ? 'on' : ''}" data-id="${w.id}">${face(w, 84)}<b>${esc(shortName(w))}</b></button>`).join('')}</div>`);
   bindClose();
   document.querySelectorAll('.pk').forEach(b => b.onclick = () => {
     // 先改畫面再背景存檔（後端一來一回要好幾秒，等它會像卡住）；存失敗就提示並重抓雲端資料
@@ -279,6 +318,7 @@ function openDay(t) {
 function show(v) {
   S.view = v;
   [1, 2, 3].forEach(k => { $('#V' + k).classList.toggle('on', v === k); $('#B' + k).classList.toggle('on', v === k); });
+  if (v === 1) goPage($('#G'), S.pg1 || 0);
   if (v === 2) renderOne();
   if (v === 3) renderCal();
   localStorage.setItem(LS_VIEW, v);
@@ -314,8 +354,11 @@ function defaultWatch() {
 function openRecord(type, wid) {
   if (!live().length) { openEditWatch(); return; }
   let sel = wid || defaultWatch();
+  // 上鍊只有機械錶；對時、調時間不含智慧錶；配戴全部
+  const fits = w => type === 'wind' ? isMech(w) : type === 'wear' ? true : !isSm(w);
   const draw = () => {
-    const chips = `<div class="chips">${sorted().map(w => `<div class="chip ${w.id === sel ? 'on' : ''}" data-id="${w.id}">${w.img ? `<img src="${esc(imgSrc(w))}" alt="">` : '<div class="ph0"></div>'}<span>${esc(shortName(w))}</span></div>`).join('')}</div>`;
+    const list = sorted().filter(fits); if (list.length && !list.find(w => w.id === sel)) sel = list[0].id;
+    const chips = `<div class="chips">${list.map(w => `<div class="chip ${w.id === sel ? 'on' : ''}" data-id="${w.id}">${w.img ? `<img src="${esc(imgSrc(w))}" alt="">` : '<div class="ph0"></div>'}<span>${esc(shortName(w))}</span></div>`).join('')}</div>`;
     const tabs = `<div class="tabs">${ACTS.map(([k, t]) => `<button class="${k === type ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>`;
     openSheet(head('記錄') + chips + tabs + `<div id="body"></div>`);
     bindClose();
@@ -494,12 +537,14 @@ function openEditWatch(wid) {
     <label class="photo" id="photo">${w.img ? `<img src="${esc(imgSrc(w))}" alt="">` : I.cam}<input type="file" accept="image/*" id="file"></label>
     <div class="fg">${f('brand', '品牌', w.brand, 'SEIKO')}${f('model', '型號', w.model, 'SPB143')}
       ${f('series', '系列', w.series, 'Prospex')}${f('caliber', '機芯', w.caliber, '6R35')}
+      <div class="f"><div class="lbl">機芯類型</div><select id="mv">${Object.entries(MV_NAME).map(([k, t]) => `<option value="${k}" ${(w.mv || 'auto') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       ${f('pr', '動力儲存（小時）', w.pr, '70', '', 'numeric')}
       <div class="f"><div class="lbl">官方精準度（s/d）</div><div class="pm">+<input id="sp" value="${esc(w.specPlus || '')}" inputmode="numeric" placeholder="25">−<input id="sm" value="${esc(w.specMinus || '')}" inputmode="numeric" placeholder="15"></div></div>
-      <div class="f"><div class="lbl">購入日期</div><input type="date" id="pur" value="${esc(w.purchase || '')}"></div><div class="f"><div class="lbl">上次保養</div><input type="date" id="svc" value="${esc(w.lastService || '')}"></div></div>
+      <div class="f"><div class="lbl">購入日期</div><input type="date" id="pur" value="${esc(w.purchase || '')}"></div><div class="f"><div class="lbl" id="svcL">${isQ(w) ? '上次換電池' : '上次保養'}</div><input type="date" id="svc" value="${esc(w.lastService || '')}"></div></div>
     <div class="tog" id="tg" style="margin-top:14px"><span>畫指針</span><span class="sw ${+w.hands ? 'on' : ''}" id="sw"></span></div>
     <div class="btns">${wid ? '<button class="btn warn" id="ret">移除</button>' : ''}<button class="btn pri" id="save">儲存</button></div>`);
   bindClose();
+  $('#sheet #mv').onchange = e => { $('#svcL').textContent = e.target.value === 'quartz' ? '上次換電池' : '上次保養'; };
   $('#tg').onclick = () => { w.hands = +w.hands ? 0 : 1; $('#sw').classList.toggle('on', !!w.hands); };
   const onFile = async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -510,7 +555,7 @@ function openEditWatch(wid) {
   const doSave = async (btn, extra) => {
     const v = id => $('#sheet #' + id).value.trim();   // 只找表單裡的欄位（頁首 logo 也叫 #brand）
     Object.assign(w, { brand: v('brand').toUpperCase(), model: v('model').toUpperCase(), series: v('series'), caliber: v('caliber'),
-      pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur'), lastService: v('svc') }, extra || {});
+      pr: v('pr').replace(/\D/g, ''), specPlus: v('sp').replace(/\D/g, ''), specMinus: v('sm').replace(/\D/g, ''), purchase: v('pur'), lastService: v('svc'), mv: v('mv') === 'auto' ? '' : v('mv') }, extra || {});
     w.name = [w.brand, w.model].filter(Boolean).join(' ');
     if (!w.name) return toast('請填品牌或型號', true);
     delete w.stats;

@@ -24,6 +24,9 @@ const baton = (w, len, tail) => `M ${-w / 2} ${tail} L ${-w / 2} ${-len + w / 2}
 //  spb  SPB381：時針、分針寬身斜肩尖頭＋寬配重尾；秒針五角夜光塊＋紅點；金色 GMT 針＋夜光三角
 //  prx  PRX：粗方形切角棒針、兩面拋光＋白色夜光條、細長秒針
 //  ham  Expedition：時針箭頭、分針劍形，米色夜光；秒針白色、米色三角針尖、尾端小圓
+//  lghc HydroConquest L3.840.4.56.6（2026-12-11 查 Longines 官網大圖）：時針細桿＋菱形夜光塊＋短尖頭、短方尾；分針細長棒＋長夜光條＋尖頭；
+//       秒針細銀針、針尖前段紅色、尾端寬圓匙
+//  gsk  G-SHOCK GM-2100-1A（CASIO 官網大圖）：深藍針身＋灰白夜光，往外收尖；兩支都有寬的深藍配重尾；沒有秒針
 //  srpd SRPD53：時針寬身斜肩＋細針尖、分針箭頭（SKX 式）；秒針銀色長端＋黑色短尾夜光圓點
 const poly = pts => 'M ' + pts.map(p => p.map(v => v.toFixed(2)).join(' ')).join(' L ') + ' Z';
 function handPair(outer, inner, steel, lume, edge = '#6f757d') {
@@ -74,6 +77,27 @@ function handsSVG(w, uid) {
     hour = one(0.054, 0.6, 0.14, 0.2);
     minute = one(0.046, 0.9, 0.13, 0.26);
     second = `<rect x="${r(-0.0055)}" y="${r(-0.97)}" width="${r(0.011)}" height="${r(0.97)}" fill="#e4e7ea"/><rect x="${r(-0.013)}" y="0" width="${r(0.026)}" height="${r(0.2)}" fill="#d3d7dc"/>`;
+  } else if (w.style === 'lghc') {
+    const r = v => v * R, P = pts => poly(pts.map(p => p.map(r))), LUME = '#eef0e8', EDGE = '#7f858d';
+    // 時針：桿 → 菱形夜光塊 → 桿 → 斜切尖頭；反方向短方尾
+    const hb = 0.034;
+    hour = `<path d="${P([[-0.05, 0.19], [-0.05, 0.03], [-hb, 0], [-hb, -0.27], [-0.105, -0.41], [-hb, -0.55], [-hb, -0.6], [0, -0.65], [hb, -0.6], [hb, -0.55], [0.105, -0.41], [hb, -0.27], [hb, 0], [0.05, 0.03], [0.05, 0.19]])}" fill="${steel}" stroke="${EDGE}" stroke-width="2"/>
+      <path d="${P([[0, -0.3], [-0.072, -0.41], [0, -0.52], [0.072, -0.41]])}" fill="${LUME}"/>`;
+    // 分針：長棒＋長夜光條、尖頭；反方向短寬尾
+    minute = `<path d="${P([[-0.046, 0.17], [-0.046, 0.03], [-0.034, 0], [-0.034, -0.83], [0, -0.91], [0.034, -0.83], [0.034, 0], [0.046, 0.03], [0.046, 0.17]])}" fill="${steel}" stroke="${EDGE}" stroke-width="2"/>
+      <path d="${P([[-0.018, -0.3], [-0.018, -0.81], [0, -0.855], [0.018, -0.81], [0.018, -0.3]])}" fill="${LUME}"/>`;
+    // 秒針：細銀針、前段紅色；尾端寬圓匙
+    second = `<rect x="${r(-0.008)}" y="${r(-0.93)}" width="${r(0.016)}" height="${r(0.93)}" fill="#e4e7ea"/>
+      <rect x="${r(-0.0085)}" y="${r(-0.93)}" width="${r(0.017)}" height="${r(0.14)}" fill="#c8202a"/>
+      <path d="M ${r(-0.016)} 0 L ${r(-0.055)} ${r(0.12)} L ${r(-0.055)} ${r(0.26)} Q 0 ${r(0.32)} ${r(0.055)} ${r(0.26)} L ${r(0.055)} ${r(0.12)} L ${r(0.016)} 0 Z" fill="#dfe2e6" stroke="#8f959c" stroke-width="1.5"/>`;
+  } else if (w.style === 'gsk') {
+    const r = v => v * R, P = pts => poly(pts.map(p => p.map(r))), NAVY = '#1c2638', LUME = '#c9cec7', EDGE = '#3b4658';
+    // 時針：寬身往外收、斜切尖頭；分針：較長、收成尖頭；兩支都有寬的深藍配重尾（照官網大圖）
+    hour = `<path d="${P([[-0.09, 0.04], [-0.13, 0.3], [0.13, 0.3], [0.09, 0.04], [0.095, -0.06], [0.07, -0.5], [0, -0.62], [-0.07, -0.5], [-0.095, -0.06]])}" fill="${NAVY}" stroke="${EDGE}" stroke-width="2"/>
+      <path d="${P([[-0.062, -0.13], [-0.047, -0.49], [0, -0.57], [0.047, -0.49], [0.062, -0.13]])}" fill="${LUME}"/>`;
+    minute = `<path d="${P([[-0.1, 0.04], [-0.14, 0.32], [0.14, 0.32], [0.1, 0.04], [0.075, -0.06], [0.045, -0.78], [0, -0.87], [-0.045, -0.78], [-0.075, -0.06]])}" fill="${NAVY}" stroke="${EDGE}" stroke-width="2"/>
+      <path d="${P([[-0.048, -0.16], [-0.029, -0.77], [0, -0.83], [0.029, -0.77], [0.048, -0.16]])}" fill="${LUME}"/>`;
+    second = '';
   } else if (w.style === 'baton') {
     hour = `<path d="${baton(0.05 * R, 0.6 * R, 0.1 * R)}" fill="${steel}" stroke="#8d939b" stroke-width="2"/><path d="${baton(0.018 * R, 0.52 * R, -0.1 * R)}" fill="#f3f6ee"/>`;
     minute = `<path d="${baton(0.04 * R, 0.92 * R, 0.1 * R)}" fill="${steel}" stroke="#8d939b" stroke-width="2"/><path d="${baton(0.014 * R, 0.84 * R, -0.12 * R)}" fill="#f3f6ee"/>`;
@@ -103,11 +127,13 @@ function plainDial() {
 
 // 儀表：外圈 −30 ~ +30 s/d；opts.numbers 刻度數字、opts.readout 下方日差數字
 // 照實際錶徑縮放錶圖（官網錶殼直徑 mm、照片裡錶殼半徑 px）；以 42.5mm 顯示成半徑 380px 為基準
-const CASE = { spb381: [42.0, 350.5], prx: [40, 362], expedition: [41, 403.5], srpd53: [42.5, 372.5] };
+const CASE = { spb381: [42.0, 350.5], prx: [40, 362], expedition: [41, 403.5], srpd53: [42.5, 372.5],
+  longines: [44, 383], gshock: [44.4, 380], applewatch: [44, 469] };   // 浪琴 44mm（賣場規格，官網已下架）、GM-2100 寬 44.4mm（CASIO 官網）、Apple Watch S5 高 44mm（Apple 官網）
 const caseScale = w => { const c = CASE[w.id]; return c && w.img ? (c[0] * 380 / 42.5) / c[1] : 1; };
 function gaugeSVG(w, uid, opts = {}) {
   const o = Object.assign({ numbers: true, readout: false }, opts);
-  const C = 600, Rr = 560, SW = 135, rate = w.stats ? w.stats.rate : null;
+  // 石英錶刻度環用 s/月（日差太小）；智慧錶不畫刻度環
+  const C = 600, Rr = 560, SW = 135, Q = w.mv === 'quartz', rate = !w.stats || w.stats.rate == null ? null : Q ? w.stats.rate * 30 : w.stats.rate;
   const ang = v => Math.max(-1, Math.min(1, v / RATE_MAX)) * SW;
   let ring = `<path d="${arc(C, C, Rr, -SW, SW)}" stroke="#2b211a" stroke-width="12" fill="none"/>`;
   for (let v = -30; v <= 30; v += 2.5) {
@@ -119,14 +145,15 @@ function gaugeSVG(w, uid, opts = {}) {
       ring += `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="central" style="font:500 36px 'Playfair Display';fill:#b59a74">${v > 0 ? '+' + v : v}</text>`;
     }
   }
-  if (rate != null) {
+  if (w.mv === 'smart') ring = '';
+  if (rate != null && w.mv !== 'smart') {
     const a = ang(rate);
     ring += `<path d="${arc(C, C, Rr, 0, a)}" stroke="#a8834c" stroke-width="12" fill="none"/>`;
     const [tx, ty] = polar(C, C, Rr - 6, a), [lx, ly] = polar(C, C, Rr - 52, a - 3.2), [rx, ry] = polar(C, C, Rr - 52, a + 3.2);
     ring += `<path d="M ${tx} ${ty} L ${lx} ${ly} L ${rx} ${ry} Z" fill="#f5d697"/>`;
   }
-  const readout = o.readout ? `<text x="${C}" y="1172" text-anchor="middle" style="font:700 96px 'Playfair Display';fill:${rateColor(rate)}">${fmtRate(rate)}</text>
-      <text x="${C}" y="1232" text-anchor="middle" style="font:500 38px 'Playfair Display';fill:#b59a74;letter-spacing:4px">s/d</text>` : '';
+  const readout = o.readout && w.mv !== 'smart' ? `<text x="${C}" y="1172" text-anchor="middle" style="font:700 96px 'Playfair Display';fill:${rateColor(rate)}">${fmtRate(rate)}</text>
+      <text x="${C}" y="1232" text-anchor="middle" style="font:500 38px 'Playfair Display';fill:#b59a74;letter-spacing:4px">${Q ? 's/月' : 's/d'}</text>` : '';
   const face = w.img ? `<image href="${w.img}" x="0" y="0" width="1024" height="1024" filter="url(#ishadow-${uid})"/>` : plainDial();
   const hands = w.img && !(+w.hands) ? '' : handsSVG(w.img ? w : Object.assign({}, w, { cx: 512, cy: 512, R: 250 }), uid);
   return `<svg class="gauge" viewBox="-150 -100 1500 1360" data-watch="${w.id}">

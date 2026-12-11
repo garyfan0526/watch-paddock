@@ -8,6 +8,7 @@
 - ✅ 已部署（2026-12-10）：前端 https://garyfan0526.github.io/watch-paddock/ （repo garyfan0526/watch-paddock）；後端 Apps Script「Watch Paddock API」在 **beeckham03** 帳號，部署 ID `AKfycbzMxqbo…`（寫在 `app.js` 的 `DEFAULT_API_URL`），試算表「Watch Paddock」、雲端硬碟「Watch Paddock 錶圖」；PASSCODE 由 Gary 自己設在指令碼屬性。
 - 更新後端：編輯器貼新 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本「建立新版本」→ 部署（網址不變）。第一次「新增部署作業」的授權視窗打不開，取消後改從「管理部署作業 → 建立部署作業」就成功。
 - 待做：iPhone 加到主畫面實測。
+- 2026-12-11（v22）：錶盒 7 支（機械 4＋石英 2：浪琴 HydroConquest、G-SHOCK GM-2100＋Apple Watch S5）。錶款多一欄 `mv` 機芯類型（空白＝自動上鍊、manual、quartz、smart）。一頁 4 支往右滑（總覽、單錶選錶列、配戴統計），機械錶排前、石英其次、智慧錶最後。石英：日差 s/月、沒有動力／上鍊、單錶顯示電池年數、該換電池（CASIO 官方 3 年，其他先 3 年）、對時提醒 30 天。智慧錶：只記配戴，不提醒、不進「今天戴」。指針樣式 `lghc`（浪琴）、`gsk`（GM-2100，沒有秒針）照官網大圖畫。
 
 ## 本機看畫面
 - 直接用瀏覽器開 `index.html?demo=1`（示範資料，存在瀏覽器 localStorage 的 `wp.demo`，清掉就重新產生）。

@@ -127,6 +127,43 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 移除
     W2.openEditWatch(nw.id); await wait(50); q('#ret').click(); await wait(200);
     log(qa('#G .card').length === 4, '移除錶');
+    // 石英／智慧錶＋分頁（12/11）
+    const H = 36e5, iso = t => new Date(t).toISOString(), now7 = Date.now();
+    S.watches.push({ id: 'tq', brand: 'CASIO', model: 'GM-2100', name: 'CASIO GM-2100', mv: 'quartz', retired: '', lastService: '2020-01-01' },
+      { id: 'tq2', brand: 'LONGINES', model: 'HC', name: 'LONGINES HC', mv: 'quartz', retired: '' },
+      { id: 'tsm', brand: 'APPLE', model: 'WATCH S5', name: 'APPLE WATCH S5', mv: 'smart', retired: '' });
+    S.events.push({ id: 'q1', watchId: 'tq', type: 'sync', at: iso(now7 - 20 * 24 * H), offset: '0' }, { id: 'q2', watchId: 'tq', type: 'sync', at: iso(now7 - 2 * H), offset: '3.6' },
+      { id: 'q3', watchId: 'tsm', type: 'wear', at: iso(now7 - 400 * 24 * H), hours: '8' });
+    W2.render(); W2.show(1); await wait(80);
+    const pgs = qa('#G .gp');
+    log(pgs.length === 2 && pgs[0].querySelectorAll('.card').length === 4 && pgs[1].querySelectorAll('.card').length === 3, '7 支錶：總覽分 2 頁（4＋3）');
+    log(pgs[1].querySelector('.card').dataset.id !== 'tsm' && [...pgs[1].querySelectorAll('.card')].pop().dataset.id === 'tsm' && [...pgs[0].querySelectorAll('.card')].every(c => !['tq', 'tq2', 'tsm'].includes(c.dataset.id)), '機械錶在第 1 頁、智慧錶排最後');
+    log(qa('#GD i').length === 2 && qa('#GD i.on').length === 1, '總覽頁數小圓點');
+    const qc = q('#G .card[data-id="tq"]'), sc = q('#G .card[data-id="tsm"]');
+    log(qc.querySelector('.sd').textContent === 's/月' && /^\+5\.\d$/.test(qc.querySelector('.big').firstChild.textContent) && !qc.textContent.includes('剩餘動力'), '石英：日差用 s/月、沒有剩餘動力 ' + qc.querySelector('.big').firstChild.textContent);
+    log(!sc.querySelector('.big') && !sc.querySelector('.row') && !sc.querySelector('.rb'), '智慧錶：不顯示日差、不提醒');
+    log(qc.querySelector('.rb.svc') && qc.querySelector('.rb.svc').textContent.startsWith('該換電池'), '石英超過 3 年：該換電池');
+    log(W2.syncDue(W2.eval('watchOf')('tq')) === null, '石英 2 小時前對時：不提醒對時');
+    log(qa('#TR .tp').length === 2 && qa('#TD i').length === 2, '單錶選錶列分 2 頁');
+    S.cur = 'tq'; W2.show(2); await wait(80);
+    log(q('#SR').textContent.includes('電池') && !q('#SR').textContent.includes('剩餘動力') && q('#SL .unit').textContent === 's/月', '單錶石英：電池年數、s/月');
+    S.cur = 'tsm'; W2.renderOne(); await wait(30);
+    log(!q('#rateBtn') && q('#wname').textContent.includes('APPLE'), '單錶智慧錶：只有名稱');
+    log(q('#TR .th.on').dataset.id === 'tsm' && q('#TR').scrollLeft > 0, '選到第 2 頁的錶，選錶列自動翻到第 2 頁');
+    W2.openRecord('wind'); await wait(50);
+    log(!qa('.chip').some(c => ['tq', 'tq2', 'tsm'].includes(c.dataset.id)), '上鍊只列機械錶');
+    q('.tabs button[data-k="sync"]').click(); await wait(50);
+    log(qa('.chip').some(c => c.dataset.id === 'tq') && !qa('.chip').some(c => c.dataset.id === 'tsm'), '對時列石英、不列智慧錶');
+    q('#cls').click(); W2.show(3); await wait(80);
+    log(!q('#V3 .sug').textContent.includes('APPLE') , '今天戴不建議智慧錶：' + q('#V3 .sug .n').textContent);
+    log(qa('#V3 .wpg').length === 2 && qa('#V3 .wpg')[0].querySelectorAll('.wst-r').length === 4 && qa('#WD i').length === 2, '配戴統計一頁 4 列、2 頁');
+    q('#V3 .c.td').click(); await wait(50);
+    log(!!q('.pks.many') && qa('.pk').length === 7, '日曆選錶 7 支用小格');
+    q('#cls').click();
+    W2.openEditWatch('tq'); await wait(50);
+    log(q('#sheet #mv').value === 'quartz' && q('#svcL').textContent === '上次換電池', '編輯錶款：機芯類型石英、上次換電池');
+    q('#sheet #mv').value = 'auto'; q('#sheet #mv').dispatchEvent(new W2.Event('change')); q('#save').click(); await wait(200);
+    log(W2.eval('watchOf')('tq').mv === '', '改成自動上鍊後存成空白');
   } catch (e) { log(false, 'exception ' + e.message + '\n' + e.stack); }
   document.getElementById('out').textContent = out.join('\n');
   document.title = 'done';

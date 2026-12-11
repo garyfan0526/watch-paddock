@@ -9,7 +9,7 @@
 
 const SH_WATCH = '錶款', SH_EVENT = '紀錄';
 const WATCH_COLS = ['id', 'brand', 'model', 'name', 'series', 'caliber', 'ref', 'pr', 'specPlus', 'specMinus',
-  'img', 'imgId', 'cx', 'cy', 'R', 'style', 'hands', 'gmtTz', 'purchase', 'retired', 'createdAt', 'lastService'];
+  'img', 'imgId', 'cx', 'cy', 'R', 'style', 'hands', 'gmtTz', 'purchase', 'retired', 'createdAt', 'lastService', 'mv'];   // mv：機芯類型（空白＝自動上鍊、manual、quartz、smart）
 // type：sync 對時／set 調時間／wind 上鍊／wear 配戴
 const EVENT_COLS = ['id', 'watchId', 'type', 'at', 'watchTime', 'offset', 'reset', 'hours', 'turns', 'note', 'createdAt'];
 
