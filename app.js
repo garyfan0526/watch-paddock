@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 15;
+const APP_V = 16;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,6 +209,16 @@ function dayFaces(ws) {
   if (CAL2 === 'pair') return `<span class="pair">${face(ws[0], 20)}${face(ws[1], 20)}</span>`;
   return `<span class="split">${face(ws[0], 26)}${face(ws[1], 26)}</span>`;
 }
+// 配戴統計（12/11 選 C）：近 30 天每支一列，有戴的那天亮一格，右邊是天數；顏色用主題色照錶盒順序
+const STAT_PAL = ['#e3bf7f', '#b4834c', '#8b6b47', '#d8c7a4'];
+function wearStats(today) {
+  const N = 30, ws = live(); if (!ws.length) return '';
+  const on = {}; S.events.forEach(e => { if (e.type === 'wear') { const t = dayStart(Date.parse(e.at)); if (t > today - N * DAYMS && t <= today) (on[e.watchId] = on[e.watchId] || new Set()).add(t); } });
+  const rows = ws.map((w, i) => ({ w, c: STAT_PAL[i % STAT_PAL.length], n: (on[w.id] || new Set()).size })).sort((a, b) => b.n - a.n);
+  return `<div class="wst"><div class="wst-h"><span>配戴統計</span><small>近 30 天</small></div>${rows.map(r => {
+    let d = ''; for (let i = N - 1; i >= 0; i--) d += `<i${on[r.w.id] && on[r.w.id].has(today - i * DAYMS) ? ` style="background:${r.c}"` : ''}></i>`;
+    return `<div class="wst-r">${face(r.w, 26)}<div class="wst-d">${d}</div><b>${r.n}</b></div>`; }).join('')}</div>`;
+}
 function renderCal() {
   const V = $('#V3'); if (!V) return;
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + (S.calM || 0));
@@ -228,12 +238,12 @@ function renderCal() {
     <div class="cal-h"><button class="arr" id="cp">‹</button><span class="mt">${y} / ${m + 1}</span><button class="arr" id="cn" ${S.calM >= 0 ? 'disabled' : ''}>›</button></div>
     <div class="cal-g wk">${'日一二三四五六'.split('').map(c => `<span>${c}</span>`).join('')}</div>
     <div class="cal-g">${g}</div>
-    ${pick ? `<div class="sug">${face(pick, 46)}<div class="st"><div class="l">今天戴</div><div class="n">${esc(pick.name)}</div></div><div class="dd"><b>${off(pick.id) ?? '—'}</b><span>天沒戴</span></div></div>` : ''}</div>`;
+    ${pick ? `<div class="sug">${face(pick, 46)}<div class="st"><div class="l">今天戴</div><div class="n">${esc(pick.name)}</div></div><div class="dd"><b>${off(pick.id) ?? '—'}</b><span>天沒戴</span></div></div>` : ''}${wearStats(today)}</div>`;
   $('#cp').onclick = () => { S.calM = (S.calM || 0) - 1; renderCal(); };
   $('#cn').onclick = () => { S.calM = Math.min(0, (S.calM || 0) + 1); renderCal(); };
   V.querySelectorAll('.c').forEach(b => b.onclick = () => openDay(+b.dataset.t));
 }
-// 點日期：選那天戴哪支。點已選的＝取消；點別支＝換成那支（那天的配戴紀錄換掉）；新紀錄記 08:00 起戴 8 小時
+// 點日期：選那天戴哪支。每支各自切換：點已選的＝取消、點沒選的＝加上（同一天可兩支）；新紀錄記 08:00 起戴 8 小時
 let syncQ = Promise.resolve();
 function openDay(t) {
   const d = new Date(t), on = new Set(wearsOn(t).map(e => e.watchId));

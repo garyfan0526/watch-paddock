@@ -67,6 +67,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     q('#V3 .c.td').click(); await wait(50);
     q('.pk.on').click(); await wait(150);
     log(todayW() === '' && !q('#V3 .c.td .face'), '再點取消');
+    q('#V3 .c.td').click(); await wait(50); pk(id1).click(); await wait(150);
+    const wr = qa('#V3 .wst-r'), top = wr[0], lit = wr.filter(r => r.querySelector('.wst-d i:last-child').style.background).length;
+    log(wr.length === live().length && top.querySelectorAll('.wst-d i').length === 30 && lit === 1, '配戴統計：每支一列、30 格、今天亮');
+    q('#V3 .c.td').click(); await wait(50); pk(id1).click(); await wait(150);
     // 記錄視窗顯示今天已記過的配戴
     q('#B2').click(); await wait(50);
     qa('#dock button')[2].click(); await wait(50); q('#hrs').value = '2'; q('#save').click(); await wait(150);

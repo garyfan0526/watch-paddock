@@ -233,3 +233,12 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
 @media (min-width: 900px) { .cal-g .split { width: 40px; height: 40px; } .cal-g .split .face { width: 40px !important; height: 40px !important; } .cal-g .pair .face { width: 30px !important; height: 30px !important; } .cal-g .pair { height: 40px; } }
 
 .kv.today { border-top: 0; border-bottom: 1px dashed #3a2c20; margin-bottom: 6px; } .kv.today b { color: var(--brass); font-size: 16px; }
+
+/* 配戴統計 */
+.wst { margin: 14px 0 0; padding: 14px; border: 1px dashed var(--stitch); border-radius: 16px; background: rgba(23,17,13,.6); }
+.wst-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.wst-h span { font: 700 15px 'Playfair Display', 'Noto Serif TC', serif; color: var(--brass); letter-spacing: 1px; } .wst-h small { font-size: 11px; color: var(--muted); }
+.wst-r { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.wst-d { flex: 1; display: flex; gap: 1.5px; min-width: 0; } .wst-d i { flex: 1; height: 14px; border-radius: 2px; background: #2a1f16; }
+.wst-r b { width: 26px; text-align: right; font: 700 15px 'Playfair Display'; color: var(--fg); }
+@media (min-width: 900px) { .wst-d i { height: 18px; } .wst-r b { font-size: 18px; width: 32px; } }
