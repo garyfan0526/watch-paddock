@@ -84,7 +84,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     q('#B2').click(); await wait(50);
     // 提醒標示：快停、已停、日差異常、該保養
     const rem = W2.eval('reminder'), wOf = W2.eval('watchOf'), ws = W2.eval('withStats');
-    const fake = left => ({ pr: 41, brand: 'SEIKO', stats: { left, segs: [], rate: null } });
+    W2.eval('S.events').push({ id: 'tf', watchId: 'tfake', type: 'sync', at: new Date().toISOString() });   // 剛對時，避免「該對時」蓋過
+    const fake = left => ({ id: 'tfake', pr: 41, brand: 'SEIKO', stats: { left, segs: [], rate: null } });
+    // 該對時：上次對時超過 3 天且之後有戴 → 提醒；剛對時、或之後沒戴 → 不提醒
+    const sd = W2.eval('syncDue'), now0 = Date.now(), DD = 864e5, sw0 = { id: 'tsync' };
+    W2.eval('S.events').push({ id: 't1', watchId: 'tsync', type: 'sync', at: new Date(now0 - 5 * DD).toISOString() });
+    const noWear = sd(sw0);
+    W2.eval('S.events').push({ id: 't2', watchId: 'tsync', type: 'wear', at: new Date(now0 - DD).toISOString(), hours: '8' });
+    const due = sd(sw0);
+    W2.eval('S.events').push({ id: 't3', watchId: 'tsync', type: 'sync', at: new Date(now0 - 36e5).toISOString() });
+    log(!noWear && due && due.days === 5 && !sd(sw0) && sd({ id: 'never' }), '該對時：5 天＋有戴才提醒、剛對時不提醒、沒對過要提醒');
+    W2.eval("S.events = S.events.filter(e => e.watchId !== 'tsync')");
     log(rem(fake(0)).cls === 'stop' && rem(fake(5)).cls === 'warn' && rem(fake(5)).v === '5h' && !rem(fake(30)), '已停／快停 5h／動力足夠不提醒');
     const ex = Object.assign({}, wOf('expedition'), { purchase: '2019-01-01', lastService: '' }); ws(ex);
     log(rem(ex) && rem(ex).cls === 'svc', '購入滿 5 年該保養');

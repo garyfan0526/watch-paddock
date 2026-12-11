@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 17;
+const APP_V = 18;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -123,9 +123,17 @@ const hrs = l => l == null ? '—' : Math.round(l) + 'h';
 
 /* ───────── 畫面 ───────── */
 
-/* ───────── 提醒標示（Gary 12/10：錶名第一排右側、虛線外框）：已停＞快停＞日差異常＞該保養，只顯示最急的一個 ───────── */
+/* ───────── 提醒標示（Gary 12/10：錶名第一排右側、虛線外框）：已停＞快停＞日差異常＞該對時＞該保養，只顯示最急的一個 ───────── */
 // 保養（洗油）間隔：Seiko 官方建議 3～4 年、Tissot 4～5 年（取下限提早提醒）；Hamilton 官方說無固定間隔，其他品牌一律 5 年
 const SERVICE_YEARS = { SEIKO: 3, TISSOT: 4 };
+const SYNC_DAYS = 3;
+const lastSync = id => Math.max(0, ...S.events.filter(e => e.watchId === id && e.type === 'sync').map(e => Date.parse(e.at)));
+function syncDue(w) {
+  const ls = lastSync(w.id), worn = S.events.some(e => e.watchId === w.id && e.type === 'wear' && Date.parse(e.at) > ls);
+  if (!ls) return { days: null };
+  const days = Math.floor((Date.now() - ls) / DAYMS);
+  return days >= SYNC_DAYS && worn ? { days } : null;
+}
 function reminder(w) {
   const st = w.stats, pr = +w.pr;
   if (st.left != null && pr) {
@@ -140,6 +148,8 @@ function reminder(w) {
     if (((sp || sm) && (r > sp || r < -sm)) || (st.rate != null && Math.abs(r - st.rate) >= 10)) return { cls: 'odd', t: '日差異常', v: fmtRate(r) };
     break;
   }
+  // 該對時（12/11）：上次對時超過 3 天、而且之後有戴過；從沒對時過也提醒（算不出日差）
+  { const sd = syncDue(w); if (sd) return { cls: 'sync', t: '該對時', v: sd.days != null ? sd.days + '天' : '' }; }
   const base = Date.parse(w.lastService || w.purchase || '');
   if (!isNaN(base)) { const y = SERVICE_YEARS[String(w.brand || '').toUpperCase()] || 5;
     const due = new Date(base); due.setFullYear(due.getFullYear() + y);
