@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 24;
+const APP_V = 25;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -208,7 +208,7 @@ function render() {
     c.innerHTML = `<div class="g"></div><div>
       <div class="name"><span>${esc(w.name)}</span>${remPill(w)}</div><div class="model">${esc(modelLine(w))}</div>
       ${isSm(w) ? '' : `<div class="big" style="color:${rateColor(rateOf(w))}">${fmtRate(rateOf(w))}<span class="sd">${unitOf(w)}</span></div>
-      <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(Date.now()))}</span></div>`}
+      <div class="row"><span>目前偏差</span><span class="v">${fmtOffset(w.stats.offsetAt(liveAt(w, Date.now())))}</span></div>`}
       ${isMech(w) ? `<div class="row"><span>剩餘動力</span><span>${bar(w)}<span class="v">${hrs(w.stats.left)}</span></span></div>` : ''}</div>`;
     c.onclick = () => { S.cur = w.id; show(2); };
     mountGauge($('.g', c), w); return c;
@@ -241,7 +241,7 @@ function renderOne() {
     $('#SL').innerHTML = nameBox + `
     <div id="rateBtn" class="tapable"><div class="lab">日差 <span class="chev">›</span></div><div class="huge" style="color:${rateColor(rateOf(w))}">${fmtRate(rateOf(w))}<span class="unit">${unitOf(w)}</span></div>
       ${st.rate7 != null && st.rate != null && Math.abs(st.rate7 - st.rate) >= 0.1 ? `<div class="lab" style="margin-top:6px">近 7 天 <span class="num">${fmtRate(rateOf(w, st.rate7))}</span></div>` : ''}</div>
-    <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(Date.now()))}</div></div>`;
+    <div><div class="lab">目前偏差</div><div class="mid num">${fmtOffset(st.offsetAt(liveAt(w, Date.now())))}</div></div>`;
     if (isQ(w)) { const bt = Date.parse(w.lastService || w.purchase || '');   // 石英：電池用了幾年（從上次換電池，沒填就從購入日）
       $('#SR').innerHTML = `<div><div class="lab">電池</div><div class="huge num">${isNaN(bt) ? '—' : ((Date.now() - bt) / (365.25 * DAYMS)).toFixed(1)}<span class="unit">年</span></div></div><div></div><div></div>`; }
     else $('#SR').innerHTML = `<div><div class="lab">剩餘動力</div><div class="huge num">${st.left == null ? '—' : Math.round(st.left)}<span class="unit">h</span></div></div>

@@ -55,9 +55,10 @@
       if (f != null && f <= now && (full == null || f > full)) full = f;
     });
     const left = full != null && pr ? Math.max(0, pr - (now - full) / HOUR) : null;
+    const stopAt = full != null && pr ? full + pr * HOUR : null;  // 推算停錶的時間（指針停在這裡）
 
     const syncs = evs.filter(e => e.type === 'sync').sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    return { rate, rate7, drift, last, offsetAt, left, segs, lastSync: syncs[0] || null, count: syncs.length };
+    return { rate, rate7, drift, last, offsetAt, left, stopAt, segs, lastSync: syncs[0] || null, count: syncs.length };
   }
 
   // 錶上 hh:mm:00 對上手機時間 tapMs → 偏差秒數（錶盤 12 小時制，取最接近的那一圈）

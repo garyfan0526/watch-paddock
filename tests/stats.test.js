@@ -42,6 +42,8 @@ t('剩餘動力', () => {
   const s = S.watchStats(ev, t0 + 30 * H, 41);
   assert(Math.abs(s.left - (41 - 12)) < 1e-9);
   assert.strictEqual(S.watchStats([], t0, 41).left, null);
+  assert.strictEqual(s.stopAt, t0 + 18 * H + 41 * H);   // 配戴結束 + 動力儲存
+  assert.strictEqual(S.watchStats([], t0, 41).stopAt, null);
 });
 t('結果畫面預覽日差', () => {
   const ev = [{ type: 'set', at: at(t0) }, { type: 'sync', at: at(t0 + 3 * D), offset: 2.2 }];

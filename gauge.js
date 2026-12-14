@@ -170,12 +170,18 @@ function mountGauge(el, w, opts) { el.innerHTML = gaugeSVG(w, w.id + '-' + (++ga
 
 // 指針走時：錶上時間＝手機時間＋推算偏差；秒針每秒 6 跳（21600 vph）
 const tzHour = (tz, d) => { try { return +new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d); } catch (e) { return d.getUTCHours(); } };
+// 已停（機械錶動力用完）：指針、目前偏差都停在推算停錶那一刻（Gary 12/14）
+function liveAt(w, now) {
+  const sa = w.stats && w.stats.stopAt, mech = w.mv !== 'quartz' && w.mv !== 'smart';
+  return mech && sa != null && sa <= now ? sa : now;
+}
 function tickHands(watchOf) {
   const now = Date.now();
   document.querySelectorAll('svg.gauge').forEach(svg => {
     const w = watchOf(svg.dataset.watch); if (!w) return;
-    const off = w.stats && w.stats.offsetAt(now);
-    const t = new Date(now + (off || 0) * 1000);
+    const at = liveAt(w, now);
+    const off = w.stats && w.stats.offsetAt(at);
+    const t = new Date(at + (off || 0) * 1000);
     let s = t.getSeconds() + t.getMilliseconds() / 1000; s = Math.floor(s * 6) / 6;
     const m = t.getMinutes() + s / 60, h = (t.getHours() % 12) + m / 60;
     const set = (sel, deg) => { const g = svg.querySelector(sel); if (g) g.setAttribute('transform', `rotate(${deg})`); };
