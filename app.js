@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 25;
+const APP_V = 26;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -166,7 +166,8 @@ const SERVICE_YEARS = { SEIKO: 3, TISSOT: 4 };
 const SYNC_DAYS = 3, SYNC_DAYS_Q = 30;
 // 石英錶換電池：CASIO 官方電池壽命約 3 年；其他品牌先一律 3 年
 const BATTERY_YEARS = { CASIO: 3 };
-const lastSync = id => Math.max(0, ...S.events.filter(e => e.watchId === id && e.type === 'sync').map(e => Date.parse(e.at)));
+// 調時間也算對過時（Gary 12/16：剛調準又叫他對時是重複）
+const lastSync = id => Math.max(0, ...S.events.filter(e => e.watchId === id && (e.type === 'sync' || e.type === 'set')).map(e => Date.parse(e.at)));
 function syncDue(w) {
   const ls = lastSync(w.id), worn = S.events.some(e => e.watchId === w.id && e.type === 'wear' && Date.parse(e.at) > ls);
   if (!ls) return { days: null };
