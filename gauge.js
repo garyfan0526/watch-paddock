@@ -153,7 +153,7 @@ function gaugeSVG(w, uid, opts = {}) {
   }
   const readout = o.readout && w.mv !== 'smart' ? `<text x="${C}" y="1172" text-anchor="middle" style="font:700 96px 'Playfair Display';fill:${rateColor(rate)}">${fmtRate(rate)}</text>
       <text x="${C}" y="1232" text-anchor="middle" style="font:500 38px 'Playfair Display';fill:#b59a74;letter-spacing:4px">${Q ? 's/月' : 's/d'}</text>` : '';
-  const face = w.img ? `<image href="${w.img}" x="0" y="0" width="1024" height="1024" filter="url(#ishadow-${uid})"/>` : plainDial();
+  const face = w.img ? `<image href="${typeof imgSrc === 'function' ? imgSrc(w) : w.img}" x="0" y="0" width="1024" height="1024" filter="url(#ishadow-${uid})"/>` : plainDial();
   const hands = w.img && !(+w.hands) ? '' : handsSVG(w.img ? w : Object.assign({}, w, { cx: 512, cy: 512, R: 250 }), uid);
   return `<svg class="gauge" viewBox="-150 -100 1500 1360" data-watch="${w.id}">
     <defs>
