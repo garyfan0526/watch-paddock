@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 29;
+const APP_V = 30;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -490,11 +490,10 @@ function lastLine(wid, type, act, info) {
   return `<div class="kv today"><span>上次${act}</span><b>${d.getMonth() + 1}/${d.getDate()} ${hm(e.at)}${info(e)}</b></div>`;
 }
 function bodyWear(wid) {
-  const now = Date.now(), d = new Date(now); d.setHours(8, 0, 0, 0);
-  const start = d.getTime() < now - 36e5 ? d.getTime() : now - 36e5;
+  const start = Date.now();   // 開始戴預設當下（Gary 12/23）
   const done = todayOf(wid, 'wear');
   $('#body').innerHTML = (done.length ? `<div class="kv today"><span>今天已記錄</span><b>${done.map(e => `${hm(e.at)} · ${e.hours}h`).join('　')}</b></div>` : '') + `<div class="fg">${timeField('t', '開始戴', start)}
-    <div class="f full"><div class="lbl">戴了幾小時</div><input id="hrs" inputmode="decimal" value="${Math.max(1, Math.round((now - start) / 36e5))}"></div></div>
+    <div class="f full"><div class="lbl">戴了幾小時</div><input id="hrs" inputmode="decimal" value="8"></div></div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
   $('#save').onclick = () => { const t = readTime('t'), h = parseFloat($('#hrs').value);
     if (t == null || !(h > 0 && h <= 72)) return toast('時間或時數不對', true);
