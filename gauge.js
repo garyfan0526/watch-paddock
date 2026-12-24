@@ -161,8 +161,47 @@ function gaugeSVG(w, uid, opts = {}) {
       <filter id="shadow-${uid}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="7" dy="10" stdDeviation="7" flood-opacity="0.55"/></filter>
       <filter id="ishadow-${uid}" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-opacity="0.35"/></filter>
     </defs>
-    ${ring}<g transform="translate(88 88)"><g transform="translate(${+w.cx || 512} ${+w.cy || 512}) scale(${caseScale(w).toFixed(4)}) translate(${-(+w.cx || 512)} ${-(+w.cy || 512)})">${face}${hands}</g></g>${readout}
+    ${ring}<g transform="translate(88 88)"><g transform="translate(${+w.cx || 512} ${+w.cy || 512}) scale(${caseScale(w).toFixed(4)}) translate(${-(+w.cx || 512)} ${-(+w.cy || 512)})">${face}<g class="dt"></g>${hands}</g></g>${readout}
   </svg>`;
+}
+
+// 日期窗（Gary 12/24）：內建錶圖上的日期是畫死的，蓋掉後照錶上時間重寫；座標是 1024 錶圖的像素
+// r＝蓋掉的範圍 [x, y, 寬, 高]、at＝旋轉中心與角度；t＝文字 [x 中心, 基線 y, 字級, 兩位數寬, 一位數寬]。Hamilton 沒有日期
+const DATEWIN = {
+  spb381: { r: [615.5, 624.5, 43, 27.3], rot: [637, 637.3, 44], bg: '#0d0d12', fg: '#c9cdd8', t: [637, 648.4, 31, 34, 29] },
+  prx: { r: [670, 497, 46, 33.5], bg: '#fdfdfd', fg: '#0b0b0b', t: [693, 527.6, 38.5, 41, 24] },
+  srpd53: { r: [599, 499.5, 118, 32], bg: '#f3f3f3', fg: '#161616', t: [693, 527.4, 35, 40, 35], day: [633, 527.4, 35, 57] },
+  longines: { r: [650.5, 495, 43, 30.5], bg: '#fcfcfc', fg: '#0b0b0b', t: [671.5, 522.8, 36, 38, 0] },
+  applewatch: { r: [488.5, 743, 42.5, 62], bg: '#efe7ea', fg: '#2a2a2a', tall: [509.7, 756.3] },
+  gshock: { r: [574, 558.5, 92, 38.5], bg: '#212025', fg: '#b4b6a2', lcd: 1 },
+};
+const DAY3 = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+// GM-2100 液晶上排是 3×5 點陣（照官網大圖的 6.30）：每列 3 格
+const DOTROW = ['75557', '13111', '71747', '71717', '55711', '74717', '74757', '71111', '75757', '75717'];   // 由上到下 5 列，每列是 3 位元（4 2 1）
+const dot35 = (n, x) => [...DOTROW[n]].map((v, row) => [4, 2, 1].map((b, k) => +v & b ? `<rect x="${(x + k * 5.2 + (4 - row) * 0.45).toFixed(2)}" y="${561 + row * 7}" width="4.4" height="6"/>` : '').join('')).join('');
+// Apple Watch 錶面的瘦長粗體數字：筆畫中心線，寬 9、高 46.4（1 較窄）
+const TALL = [
+  'M0 5Q0 0 4.5 0T9 5V41.4Q9 46.4 4.5 46.4T0 41.4Z', 'M-1.5 5.5Q3 5 3 0V48.7', 'M0 13V5Q0 0 4.5 0T9 5V12Q9 17 5 25L0 38V46.4H11.3', 'M0 10V5Q0 0 4.5 0T9 5V16Q9 22 3.5 22Q9 22 9 28V41.4Q9 46.4 4.5 46.4T0 41.4V36',
+  'M7 48.7V0L-0.5 34H11.5', 'M10.5 0H0.5V20Q9 15 9 26V41.4Q9 46.4 4.5 46.4T0 41.4V36', 'M9 10V5Q9 0 4.5 0T0 5V41.4Q0 46.4 4.5 46.4T9 41.4V25Q9 20 4.5 20T0 25', 'M-1.5 0H9.5L3 48.7',
+  'M4.5 22Q0 22 0 16V5Q0 0 4.5 0T9 5V16Q9 22 4.5 22T0 28V41.4Q0 46.4 4.5 46.4T9 41.4V28Q9 22 4.5 22', 'M0 36.4V41.4Q0 46.4 4.5 46.4T9 41.4V5Q9 0 4.5 0T0 5V21.4Q0 26.4 4.5 26.4T9 21.4'];
+const tall = (v, cx, y, fg) => { const ds = [...String(v)], wd = ds.map(d => d === '1' ? 3 : 9), tot = wd.reduce((a, b) => a + b, 0) + (ds.length - 1) * 7.5; let x = cx - tot / 2;
+  return `<g fill="none" stroke="${fg}" stroke-width="4.6" stroke-linejoin="miter">${ds.map((d, i) => { const s = `<path transform="translate(${x} ${y})" d="${TALL[d]}"/>`; x += wd[i] + 7.5; return s; }).join('')}</g>`; };
+const dateWin = w => /^assets\//.test(w.img || '') ? DATEWIN[w.id] : null;
+function dateHTML(w, t) {
+  const c = dateWin(w); if (!c) return '';
+  const D = t.getDate(), [x, y, W, H] = c.r;
+  let s = `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${c.bg}"/>`;
+  if (c.lcd) {   // 月.日，小數點佔下面兩格
+    const M = t.getMonth() + 1, x0 = 594.5, P = 5.2;
+    s += `<g fill="${c.fg}">${M > 9 ? dot35(1, x0 - 4 * P) : ''}${dot35(M % 10, x0)}<rect x="${x0 + 4 * P + 0.45}" y="582" width="4.4" height="6"/><rect x="${x0 + 4 * P}" y="589" width="4.4" height="6"/>${dot35(Math.floor(D / 10), x0 + 6 * P)}${dot35(D % 10, x0 + 10 * P)}</g>`;
+  } else if (c.tall) {
+    s += tall(D, c.tall[0], c.tall[1], c.fg);
+  } else {
+    const tx = ([cx, by, fs, len], v, fg) => `<text x="${cx}" y="${by}" text-anchor="middle"${len ? ` textLength="${len}" lengthAdjust="spacingAndGlyphs"` : ''} style="font:500 ${fs}px 'Helvetica Neue',Helvetica,Arial,sans-serif;fill:${fg}">${v}</text>`;
+    if (c.day) { const d = t.getDay(); s += tx(d === 5 ? [c.day[0], c.day[1], c.day[2], 46] : c.day, DAY3[d], d === 0 ? '#d3202c' : d === 6 ? '#1f86c9' : c.fg); }   // Seiko 星期盤：週六藍、週日紅
+    s += tx([c.t[0], c.t[1], c.t[2], D > 9 ? c.t[3] : c.t[4]], D, c.fg);
+  }
+  return c.rot ? `<g transform="rotate(${c.rot[2]} ${c.rot[0]} ${c.rot[1]})">${s}</g>` : s;
 }
 
 let gaugeSeq = 0;
@@ -183,6 +222,9 @@ function tickHands(watchOf) {
     const off = w.stats && w.stats.offsetAt(at);
     const t = new Date(at + (off || 0) * 1000);
     let s = t.getSeconds() + t.getMilliseconds() / 1000; s = Math.floor(s * 6) / 6;
+    // 日期跟著錶上時間走，停錶就停在那一天
+    const dt = svg.querySelector('.dt'), dk = t.toDateString();
+    if (dt && dt.dataset.d !== dk) { dt.dataset.d = dk; dt.innerHTML = dateHTML(w, t); }
     const m = t.getMinutes() + s / 60, h = (t.getHours() % 12) + m / 60;
     const set = (sel, deg) => { const g = svg.querySelector(sel); if (g) g.setAttribute('transform', `rotate(${deg})`); };
     set('.h-sec', s * 6); set('.h-min', m * 6); set('.h-hour', h * 30);

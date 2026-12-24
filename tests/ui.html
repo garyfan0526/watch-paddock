@@ -169,6 +169,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     log(q('#sheet #mv').value === 'quartz' && q('#svcL').textContent === '上次換電池', '編輯錶款：機芯類型石英、上次換電池');
     q('#sheet #mv').value = 'auto'; q('#sheet #mv').dispatchEvent(new W2.Event('change')); q('#save').click(); await wait(200);
     log(W2.eval('watchOf')('tq').mv === '', '改成自動上鍊後存成空白');
+    // 日期窗（12/24）：走動中＝今天；已停＝停錶那天；Hamilton 沒有
+    S.events = S.events.filter(e => !['srpd53', 'prx'].includes(e.watchId));
+    S.events.push({ id: 'dw1', watchId: 'srpd53', type: 'wear', at: iso(now7 - 9 * 24 * H), hours: '8' }, { id: 'dw2', watchId: 'prx', type: 'wind', at: iso(now7 - H) });
+    W2.show(1); W2.render(); await wait(150);
+    const dtx = id => [...q(`#G .card[data-id="${id}"] .dt`).querySelectorAll('text')].map(t => t.textContent).join(' ');
+    const stp = new Date(now7 - 9 * 24 * H + 8 * H + 41 * H), wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    log(dtx('prx') === String(new Date().getDate()), '日期窗：走動中的錶顯示今天 ' + dtx('prx'));
+    log(dtx('srpd53') === wd[stp.getDay()] + ' ' + stp.getDate(), '日期窗：已停的錶停在停錶那天 ' + dtx('srpd53'));
+    log(q('#G .card[data-id="expedition"] .dt').innerHTML === '', '日期窗：Hamilton 沒有日期');
   } catch (e) { log(false, 'exception ' + e.message + '\n' + e.stack); }
   document.getElementById('out').textContent = out.join('\n');
   document.title = 'done';
