@@ -172,12 +172,26 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 日期窗（12/24）：走動中＝今天；已停＝停錶那天；Hamilton 沒有
     S.events = S.events.filter(e => !['srpd53', 'prx'].includes(e.watchId));
     S.events.push({ id: 'dw1', watchId: 'srpd53', type: 'wear', at: iso(now7 - 9 * 24 * H), hours: '8' }, { id: 'dw2', watchId: 'prx', type: 'wind', at: iso(now7 - H) });
-    W2.show(1); W2.render(); await wait(150);
+    W2.show(1); W2.render();
+    for (let k = 0; k < 30 && !q('#G .card[data-id="prx"] .dt').innerHTML; k++) await wait(100);   // 日期跟著畫面更新才畫，等畫出來
     const dtx = id => [...q(`#G .card[data-id="${id}"] .dt`).querySelectorAll('text')].map(t => t.textContent).join(' ');
     const stp = new Date(now7 - 9 * 24 * H + 8 * H + 41 * H), wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     log(dtx('prx') === String(new Date().getDate()), '日期窗：走動中的錶顯示今天 ' + dtx('prx'));
     log(dtx('srpd53') === wd[stp.getDay()] + ' ' + stp.getDate(), '日期窗：已停的錶停在停錶那天 ' + dtx('srpd53'));
     log(q('#G .card[data-id="expedition"] .dt').innerHTML === '', '日期窗：Hamilton 沒有日期');
+    // 日差折線（12/28）：每點有數字、可左右滑、停在最新；石英用 s/月
+    S.events = S.events.filter(e => !['srpd53', 'prx', 'tq2'].includes(e.watchId));
+    for (let i = 0; i <= 12; i++) S.events.push({ id: 'tr' + i, watchId: 'srpd53', type: 'sync', at: iso(now7 - (13 - i) * 24 * H), offset: String([0, 3, 1, 4][i % 4]) });
+    [0, 5.4].forEach((o, i) => S.events.push({ id: 'tp' + i, watchId: 'prx', type: 'sync', at: iso(now7 - (2 - i) * 24 * H), offset: String(o) }));
+    W2.openTrend('srpd53'); await wait(50);
+    const trs = q('#trs');
+    log(qa('#trs .tv').length === 12 && qa('#trs .tv')[0].textContent === '+3.0', '日差折線：12 段都標數字');
+    log(trs.scrollWidth > trs.clientWidth + 100 && trs.scrollLeft + trs.clientWidth >= trs.scrollWidth - 2, '日差折線：可左右滑、打開停在最新');
+    trs.scrollLeft = 0; await wait(30); log(trs.scrollLeft === 0, '日差折線：滑得回最舊');
+    q('#cls').click(); W2.openTrend('prx'); await wait(50);
+    log(qa('#trs .tv').length === 1 && q('#trs .tv').textContent === '+5.4' && q('#trs').scrollWidth <= q('#trs').clientWidth + 1, '日差折線：只有一段時不用滑 ' + [...qa('#trs .tv')].map(t => t.textContent) + ' ' + q('#trs').scrollWidth + '/' + q('#trs').clientWidth);
+    q('#cls').click(); W2.openTrend('tsm'); await wait(30); log(!q('#trs'), '日差折線：沒有對時就不畫');
+    q('#cls').click();
   } catch (e) { log(false, 'exception ' + e.message + '\n' + e.stack); }
   document.getElementById('out').textContent = out.join('\n');
   document.title = 'done';

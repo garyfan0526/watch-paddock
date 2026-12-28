@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 32;
+const APP_V = 33;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -508,35 +508,41 @@ function bodySet(wid) {
 }
 
 // 單錶畫面點錶名：這隻錶的紀錄（可刪）＋編輯
-// 日差走勢（Gary 12/10 選 C）：每兩次相鄰對時之間的日差畫成點，淡色帶＝官方精準度範圍，橫線＝總日差；下面列各段日差
-function trendSVG(w) {
-  const DAY = 864e5, iv = [];
-  w.stats.segs.forEach(s => { for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; if (b.t - a.t >= 216e5) iv.push({ t0: a.t, t: b.t, r: (b.o - a.o) / ((b.t - a.t) / DAY) }); } });
-  if (!iv.length) return '';
-  const sp = +w.specPlus || 0, sm = +w.specMinus || 0, has = sp > 0 || sm > 0, rate = w.stats.rate;
-  const W = 340, H = 180, L = 34, R = 8, T = 12, B = 22, t0 = iv[0].t0, t1 = iv[iv.length - 1].t;
-  const hi = Math.max(has ? sp : 2, ...iv.map(v => v.r), 0) * 1.15, lo = Math.min(has ? -sm : -2, ...iv.map(v => v.r), 0) * 1.15;
-  const x = t => L + (t1 > t0 ? (t - t0) / (t1 - t0) : 0.5) * (W - L - R), y = r => T + (hi - r) / (hi - lo) * (H - T - B);
-  const lab = (v, txt) => `<text x="${L - 5}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#8c7558">${txt}</text>`;
-  const d = t => { const z = new Date(t); return `${z.getMonth() + 1}/${z.getDate()}`; };
-  let g = '';
-  if (has) g += `<rect x="${L}" y="${y(sp)}" width="${W - L - R}" height="${y(-sm) - y(sp)}" fill="#e3bf7f" opacity=".08" rx="6"/>
-    <line x1="${L}" x2="${W - R}" y1="${y(sp)}" y2="${y(sp)}" stroke="#6b5640" stroke-dasharray="2 4"/><line x1="${L}" x2="${W - R}" y1="${y(-sm)}" y2="${y(-sm)}" stroke="#6b5640" stroke-dasharray="2 4"/>
-    ${lab(sp, '+' + sp)}${lab(-sm, '−' + sm)}`;
-  g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#4a3826"/>${lab(0, '0')}`;
-  if (rate != null) g += `<line x1="${L}" x2="${W - R}" y1="${y(rate)}" y2="${y(rate)}" stroke="${rateColor(rate)}" stroke-width="1.5" opacity=".7"/>`;
-  g += iv.map(v => `<circle cx="${x(v.t)}" cy="${y(v.r)}" r="4.5" fill="${rateColor(v.r)}" stroke="#17110d" stroke-width="1.5"/>`).join('');
-  g += `<text x="${L}" y="${H - 4}" font-size="10" fill="#8c7558">${d(t0)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="10" fill="#8c7558">${d(t1)}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="trend">${g}</svg>`;
+// 日差走勢（Gary 12/28 選 A）：每兩次相鄰對時之間的日差連成折線、每點標數字和日期；刻度固定在左邊，圖可左右滑，打開停在最新
+function trendIv(w) {
+  const iv = [];
+  w.stats.segs.forEach(s => { for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; if (b.t - a.t >= 216e5) iv.push({ t: b.t, r: rateOf(w, (b.o - a.o) / ((b.t - a.t) / 864e5)) }); } });
+  return iv;
+}
+function drawTrend(w) {
+  const box = $('#trs'), iv = trendIv(w);
+  if (!box) return;
+  const H = 212, T = 26, B = 44, n = iv.length, W = Math.max(box.clientWidth, n * 50), c = W / n;   // 一點至少 50px，數字才不會擠
+  const raw = Math.max(1, ...iv.map(v => v.r)) - Math.min(-1, ...iv.map(v => v.r)), step = [1, 2, 5, 10, 20, 50, 100].find(s => raw / s <= 7) || Math.ceil(raw / 7);
+  const hi = Math.ceil(Math.max(1, ...iv.map(v => v.r)) / step) * step, lo = Math.floor(Math.min(-1, ...iv.map(v => v.r)) / step) * step;
+  const x = i => c * (i + 0.5), y = r => T + (hi - r) / (hi - lo) * (H - T - B), d = t => { const z = new Date(t); return `${z.getMonth() + 1}/${z.getDate()}`; };
+  let ax = '', g = '';
+  for (let k = lo; k <= hi; k += step) {
+    ax += `<text x="24" y="${y(k) + 4}" text-anchor="end" font-size="11" fill="#a58c6a">${k > 0 ? '+' + k : k < 0 ? '−' + -k : 0}</text>`;
+    g += `<line x1="0" x2="${W}" y1="${y(k)}" y2="${y(k)}" stroke="${k ? '#33261a' : '#7a6042'}"/>`;
+  }
+  g += `<polyline points="${iv.map((v, i) => x(i) + ',' + y(v.r)).join(' ')}" fill="none" stroke="#e3bf7f" stroke-width="1.3" opacity=".45"/>`;
+  g += iv.map((v, i) => {   // 高點標上面、低點標下面，避開折線
+    const p = iv[i - 1] || iv[i + 1] || v, q = iv[i + 1] || iv[i - 1] || v, up = v.r * 2 >= p.r + q.r;
+    return `<circle cx="${x(i)}" cy="${y(v.r)}" r="4.5" fill="${rateColor(v.r)}" stroke="#17110d" stroke-width="1.5"/><text class="tv" x="${x(i)}" y="${y(v.r) + (up ? -10 : 20)}" text-anchor="middle" font-size="14" font-weight="700" fill="#f1dcb0" stroke="#1c1410" stroke-width="3" paint-order="stroke">${fmtRate(v.r)}</text><text x="${x(i)}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#a58c6a">${d(v.t)}</text>`; }).join('');
+  $('#tra').innerHTML = `<svg width="30" height="${H}">${ax}</svg>`;
+  box.innerHTML = `<svg width="${W}" height="${H}">${g}</svg>`;
+  box.scrollLeft = W;
 }
 function openTrend(wid) {
   const w = withStats(watchOf(wid)), st = w.stats;
   const d = t => { const z = new Date(t); return `${z.getMonth() + 1}/${z.getDate()}`; };
   const segs = st.segs.filter(s => s.pts.some(p => !p.set)).reverse();
-  openSheet(head(w.name, true) + `<div class="trend-big"><span class="v" style="color:${rateColor(st.rate)}">${fmtRate(st.rate)}</span><span class="u">s/d</span></div>
-    ${trendSVG(w)}
-    <div class="hist">${segs.map(s => `<div class="hi"><div><div class="ty">${d(s.pts[0].t)} – ${d(s.pts[s.pts.length - 1].t)}</div><div class="d">${s.pts.filter(p => !p.set).length} 次對時</div></div><b style="color:${rateColor(s.rate)}">${fmtRate(s.rate)} s/d</b></div>`).join('') || '<div class="hi"><span class="d">—</span></div>'}</div>`);
+  openSheet(head(w.name, true) + `<div class="trend-big"><span class="v" style="color:${rateColor(rateOf(w))}">${fmtRate(rateOf(w))}</span><span class="u">${unitOf(w)}</span></div>
+    ${trendIv(w).length ? '<div class="trend"><div id="tra"></div><div id="trs"></div></div>' : ''}
+    <div class="hist">${segs.map(s => `<div class="hi"><div><div class="ty">${d(s.pts[0].t)} – ${d(s.pts[s.pts.length - 1].t)}</div><div class="d">${s.pts.filter(p => !p.set).length} 次對時</div></div><b style="color:${rateColor(rateOf(w, s.rate))}">${fmtRate(rateOf(w, s.rate))} ${unitOf(w)}</b></div>`).join('') || '<div class="hi"><span class="d">—</span></div>'}</div>`);
   bindClose();
+  drawTrend(w);
 }
 
 function openWatch(wid) {
