@@ -80,6 +80,15 @@
     return { prev, rate: dt >= HOUR ? (offset - prev.o) / (dt / DAY) : null };
   }
 
-  const api = { segments, slope, watchStats, offsetFromTap, previewSync, DAY, HOUR };
+  // 選錯分鐘：跟推算的偏差差了將近 60 秒（±20），少一分／多一分就對得上 → 回 1（多選一分）或 -1（少選一分），否則 0
+  // 隔超過 14 天推算不準，不判斷
+  function minuteSlip(evs, tapMs, offset) {
+    const st = watchStats(evs, tapMs);
+    if (!st.last || st.last.t >= tapMs || tapMs - st.last.t > 14 * DAY) return 0;
+    const r = offset - st.offsetAt(tapMs);
+    return Math.abs(Math.abs(r) - 60) <= 20 ? Math.sign(r) : 0;
+  }
+
+  const api = { segments, slope, watchStats, offsetFromTap, previewSync, minuteSlip, DAY, HOUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Stats = api;
 })(this);

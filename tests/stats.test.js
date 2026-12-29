@@ -50,4 +50,14 @@ t('結果畫面預覽日差', () => {
   const p = S.previewSync(ev, t0 + 6 * D, 12.4);
   assert(Math.abs(p.rate - 3.4) < 1e-9); assert.strictEqual(p.prev.o, 2.2);
 });
+t('選錯分鐘', () => {   // Hamilton 12/16–12/28 的實際數字
+  const T = s => Date.parse('2026-12-' + s + ':00+08:00');
+  const ev = [{ type: 'set', at: at(T('16T08:02')) }, { type: 'sync', at: at(T('21T12:38')), offset: 13.3 }];
+  assert.strictEqual(S.minuteSlip(ev, T('28T17:32'), 102.4), 1);
+  assert.strictEqual(S.minuteSlip(ev, T('28T17:32'), 42.4), 0);
+  assert.strictEqual(S.minuteSlip(ev, T('28T17:32'), -17.6), -1);
+  assert.strictEqual(S.minuteSlip(ev, T('28T17:32'), 600), 0);
+  assert.strictEqual(S.minuteSlip(ev, T('16T08:02') + 40 * D, 160), 0);
+  assert.strictEqual(S.minuteSlip([], T('28T17:32'), 60), 0);
+});
 console.log(ok + ' passed');

@@ -31,6 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     log(!!off, '按下後顯示偏差 ' + off);
     log(D2.body.textContent.includes('上次對時') && D2.body.textContent.includes('這段日差'), '顯示上次對時與這段日差');
     const n0 = S.events.length;
+    if (q('.slip')) qa('.slip button')[1].click();   // 測試不管秒數，剛好差將近 60 秒時會先問哪一分
     q('#tg').click(); q('#save').click(); await wait(200);
     const last = S.events[S.events.length - 1];
     log(S.events.length === n0 + 1 && last.type === 'sync' && last.watchId === 'spb381' && last.reset === '1', '儲存對時（含已調準）');
@@ -173,7 +174,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     S.events = S.events.filter(e => !['srpd53', 'prx'].includes(e.watchId));
     S.events.push({ id: 'dw1', watchId: 'srpd53', type: 'wear', at: iso(now7 - 9 * 24 * H), hours: '8' }, { id: 'dw2', watchId: 'prx', type: 'wind', at: iso(now7 - H) });
     W2.show(1); W2.render();
-    for (let k = 0; k < 30 && !q('#G .card[data-id="prx"] .dt').innerHTML; k++) await wait(100);   // 日期跟著畫面更新才畫，等畫出來
+    W2.tickHands(id => S.watches.find(w => w.id === id));   // 無頭瀏覽器不一定會更新畫面，直接畫一次
     const dtx = id => [...q(`#G .card[data-id="${id}"] .dt`).querySelectorAll('text')].map(t => t.textContent).join(' ');
     const stp = new Date(now7 - 9 * 24 * H + 8 * H + 41 * H), wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     log(dtx('prx') === String(new Date().getDate()), '日期窗：走動中的錶顯示今天 ' + dtx('prx'));
@@ -191,6 +192,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     q('#cls').click(); W2.openTrend('prx'); await wait(50);
     log(qa('#trs .tv').length === 1 && q('#trs .tv').textContent === '+5.4' && q('#trs').scrollWidth <= q('#trs').clientWidth + 1, '日差折線：只有一段時不用滑 ' + [...qa('#trs .tv')].map(t => t.textContent) + ' ' + q('#trs').scrollWidth + '/' + q('#trs').clientWidth);
     q('#cls').click(); W2.openTrend('tsm'); await wait(30); log(!q('#trs'), '日差折線：沒有對時就不畫');
+    q('#cls').click();
+    // 選錯分鐘（12/29）：差將近 60 秒要先點哪一分才能存
+    S.events = S.events.filter(e => e.watchId !== 'prx');
+    S.events.push({ id: 'ms1', watchId: 'prx', type: 'sync', at: iso(now7 - 3 * 24 * H), offset: '10' }, { id: 'ms2', watchId: 'prx', type: 'sync', at: iso(now7 - 24 * H), offset: '16' });
+    W2.showResult('prx', now7, '09:00:00', 79); await wait(30);
+    log(qa('.slip button').length === 3 && q('#save').disabled && qa('.slip b').map(b => b.textContent).join() === '08:58,08:59,09:00' && qa('.slip span').map(b => b.textContent).join() === '−0:41.0,+0:19.0,+1:19.0', '選錯分鐘：列出三個時間、還不能存');
+    qa('.slip button')[2].click(); log(q('#rv').textContent === '+1:19.0' && !q('#save').disabled, '選錯分鐘：可以維持原本選的'); qa('.slip button')[1].click();
+    log(!q('#save').disabled && q('#rv').textContent === '+0:19.0' && q('#rk').textContent.includes('+3.0 s/d'), '選錯分鐘：點了改成正確偏差 ' + q('#rv').textContent);
+    q('#save').click(); await wait(200);
+    const ms = S.events.filter(e => e.watchId === 'prx' && e.type === 'sync').sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    log(ms.offset === '19.0' && ms.watchTime === '08:59:00', '選錯分鐘：存的是點的那一分');
+    S.events = S.events.filter(e => e.id !== ms.id);
+    W2.showResult('prx', now7, '09:00:00', 19); await wait(30);
+    log(!q('.slip') && !q('#save').disabled && q('#rv').textContent === '+0:19.0', '正常對時：不詢問');
     q('#cls').click();
   } catch (e) { log(false, 'exception ' + e.message + '\n' + e.stack); }
   document.getElementById('out').textContent = out.join('\n');

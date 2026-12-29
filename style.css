@@ -113,6 +113,8 @@ main { flex: 1; display: flex; padding-bottom: 100px; }
 .tap:active { transform: scale(.97); }
 .res { text-align: center; margin: 4px 0 18px; }
 .res .k { font-size: 13px; color: var(--muted); } .res .v { font: 700 72px 'Playfair Display'; color: var(--fg); line-height: 1.1; }
+.slip { display: flex; gap: 8px; margin: 8px 0 16px; } .slip button { all: unset; flex: 1; box-sizing: border-box; text-align: center; padding: 12px 0; border: 1px solid #6b5236; border-radius: 14px; cursor: pointer; }
+.slip b { display: block; font: 700 24px 'Playfair Display'; color: var(--fg); } .slip span { font-size: 14px; color: var(--muted); } .slip .on { background: var(--brass); border-color: var(--brass); } .slip .on b, .slip .on span { color: #2a1c10; }
 .kv { display: flex; justify-content: space-between; align-items: center; padding: 12px 2px; border-top: 1px dashed #3a2c20; font-size: 14px; color: var(--muted); gap: 10px; }
 .kv b { font: 700 18px 'Playfair Display'; color: var(--fg); }
 .tog { display: flex; justify-content: space-between; align-items: center; padding: 12px 2px; border-top: 1px dashed #3a2c20; font-size: 14px; color: var(--fg); cursor: pointer; }

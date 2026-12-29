@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 33;
+const APP_V = 34;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -449,15 +449,29 @@ function bodySync(wid) {
   });
 }
 function showResult(wid, tapMs, watchTime, offset) {
-  const w = watchOf(wid);
-  const pv = Stats.previewSync(evOf(wid), tapMs, offset);
-  let reset = false;
-  openSheet(head(w.name, true) + `<div class="res"><div class="k">目前偏差</div><div class="v">${fmtOffset(offset)}</div></div>
-    ${pv.prev ? `<div class="kv"><span>上次對時</span><b>${ago(tapMs - pv.prev.t)}　${fmtOffset(pv.prev.o)}</b></div>` : ''}
-    ${pv.rate != null ? `<div class="kv"><span>這段日差</span><b style="color:${rateColor(pv.rate)}">${fmtRate(pv.rate)} s/d</b></div>` : ''}
+  const w = watchOf(wid), evs = evOf(wid), slip = Stats.minuteSlip(evs, tapMs, offset);
+  // 差了將近 1 分鐘：列出最接近推算的那一分和前後各一分，點了才能存（Gary 12/29）
+  const [hh, mm] = watchTime.split(':').map(Number);
+  const opts = slip ? [-1, 0, 1].map(k => { const d = k - slip, n = (hh * 60 + mm + d + 1440) % 1440; return { t: `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}:00`, o: Math.round((offset + d * 60) * 10) / 10 }; }) : [];
+  let reset = false, ok = !slip;
+  openSheet(head(w.name, true) + `<div class="res"><div class="k">目前偏差</div><div class="v" id="rv"></div></div>
+    ${slip ? `<div class="lbl" style="text-align:center">錶上是幾分？</div><div class="slip">${opts.map((x, i) => `<button data-i="${i}"><b>${x.t.slice(0, 5)}</b><span>${fmtOffset(x.o)}</span></button>`).join('')}</div>` : ''}
+    <div id="rk"></div>
     <div class="tog" id="tg"><span>已把錶調準</span><span class="sw" id="sw"></span></div>
     <div class="btns"><button class="btn" id="again">重測</button><button class="btn pri" id="save">儲存</button></div>`);
   bindClose();
+  const draw = () => {
+    const pv = Stats.previewSync(evs, tapMs, offset), r = ok ? rateOf(w, pv.rate) : null;
+    $('#rv').textContent = ok ? fmtOffset(offset) : '—';
+    $('#rk').innerHTML = (pv.prev ? `<div class="kv"><span>上次對時</span><b>${ago(tapMs - pv.prev.t)}　${fmtOffset(pv.prev.o)}</b></div>` : '')
+      + (pv.rate != null ? `<div class="kv"><span>這段日差</span><b style="color:${rateColor(r)}">${fmtRate(r)} ${unitOf(w)}</b></div>` : '');
+    $('#save').disabled = !ok;
+  };
+  draw();
+  document.querySelectorAll('.slip button').forEach(b => b.onclick = () => {
+    const x = opts[+b.dataset.i]; offset = x.o; watchTime = x.t; ok = true;
+    document.querySelectorAll('.slip button').forEach(k => k.classList.toggle('on', k === b)); draw();
+  });
   $('#tg').onclick = () => { reset = !reset; $('#sw').classList.toggle('on', reset); };
   $('#again').onclick = () => openRecord('sync', wid);
   $('#save').onclick = () => save($('#save'), { id: uid(), watchId: wid, type: 'sync', at: new Date(tapMs).toISOString(), watchTime, offset: offset.toFixed(1), reset: reset ? '1' : '' });
