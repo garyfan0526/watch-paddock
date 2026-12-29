@@ -101,7 +101,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     W2.eval('S.events').push({ id: 't6', watchId: 'tset', type: 'set', at: new Date(now0 - 36e5).toISOString() });
     log(due1 && !sd(sw1) && !sd({ id: 'onlyset', _: W2.eval('S.events').push({ id: 't7', watchId: 'onlyset', type: 'set', at: new Date(now0).toISOString() }) }), '該對時：剛調時間也算對過時（沒對過、只調過也不提醒）');
     W2.eval("S.events = S.events.filter(e => e.watchId !== 'tsync')");
-    log(rem(fake(0)).cls === 'stop' && rem(fake(5)).cls === 'warn' && rem(fake(5)).v === '5h' && !rem(fake(30)), '已停／快停 5h／動力足夠不提醒');
+    log(rem(fake(0)).cls === 'stop' && rem(fake(5)).cls === 'warn' && rem(fake(5)).v === '5h' && rem(fake(7.9)).t === '快停' && !rem(fake(8)) && !rem(fake(14)), '已停／快停 5h／8 小時以上不提醒');
     const ex = Object.assign({}, wOf('expedition'), { purchase: '2019-01-01', lastService: '' }); ws(ex);
     log(rem(ex) && rem(ex).cls === 'svc', '購入滿 5 年該保養');
     ex.lastService = new Date().toISOString().slice(0, 10);
