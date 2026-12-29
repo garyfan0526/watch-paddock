@@ -32,6 +32,32 @@
   }
   const spanOf = pts => pts.length ? pts[pts.length - 1].t - pts[0].t : 0;
 
+  // 剩餘動力（12/29 改）：平放每小時扣 1 小時，配戴／上鍊盒按時數補、最多補到滿；手動上鍊 40 圈（或沒填圈數）算滿，不到按比例
+  // WEAR 6：SPB381 12/8–12/28 沒停過，反推每小時至少要補這麼多；BOX 4：還沒實測的暫定值；對時／調時間代表錶還在走，至少留 ALIVE 小時
+  const WEAR = 6, BOX = 4, FULL_TURNS = 40, ALIVE = 12;
+  const isBox = e => e.type === 'wind' && +e.hours > 0;
+  function reserve(evs, now, pr) {
+    if (!pr) return { left: null, stopAt: null };
+    const list = evs.map(e => Object.assign({}, e, { t: Date.parse(e.at) })).filter(e => e.t <= now);
+    const charges = list.filter(e => e.type === 'wear' || isBox(e)).map(e => ({ a: e.t, b: Math.min(now, e.t + (+e.hours || 0) * HOUR), g: isBox(e) ? BOX : WEAR }));
+    const winds = list.filter(e => e.type === 'wind' && !isBox(e));
+    if (!charges.length && !winds.length) return { left: null, stopAt: null };
+    const times = [...new Set([...list.map(e => e.t), ...charges.map(c => c.b), now])].sort((a, b) => a - b);
+    let L = 0, zero = times[0];
+    times.forEach((t, i) => {
+      if (i) {
+        const p = times[i - 1], h = (t - p) / HOUR, g = Math.max(0, ...charges.filter(c => c.a <= p && c.b >= t).map(c => c.g));
+        if (g) L = Math.min(pr, L + g * h);
+        else { if (L > 0 && L <= h) zero = p + L * HOUR; L = Math.max(0, L - h); }
+      }
+      list.filter(e => e.t === t).forEach(e => {
+        if (e.type === 'wind' && !isBox(e)) L = Math.min(pr, L + (+e.turns > 0 ? pr * e.turns / FULL_TURNS : pr));
+        if (e.type === 'sync' || e.type === 'set') L = Math.max(L, Math.min(pr, ALIVE));
+      });
+    });
+    return { left: L, stopAt: L > 0 ? now + L * HOUR : zero };
+  }
+
   function watchStats(evs, now, pr) {
     now = now || Date.now();
     const segs = segments(evs);
@@ -45,17 +71,7 @@
     const last = cur && cur.pts.length ? cur.pts[cur.pts.length - 1] : null;
     const offsetAt = t => last ? last.o + (drift || 0) * (t - last.t) / DAY : null;
 
-    // 剩餘動力：最後一次上鍊（當作上滿）或配戴結束（自動上鍊，當作上滿）起算
-    let full = null;
-    evs.forEach(e => {
-      const t = Date.parse(e.at);
-      let f = null;
-      if (e.type === 'wind') f = t;
-      if (e.type === 'wear') f = Math.min(now, t + (+e.hours || 0) * HOUR);
-      if (f != null && f <= now && (full == null || f > full)) full = f;
-    });
-    const left = full != null && pr ? Math.max(0, pr - (now - full) / HOUR) : null;
-    const stopAt = full != null && pr ? full + pr * HOUR : null;  // 推算停錶的時間（指針停在這裡）
+    const { left, stopAt } = reserve(evs, now, +pr);
 
     const syncs = evs.filter(e => e.type === 'sync').sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     return { rate, rate7, drift, last, offsetAt, left, stopAt, segs, lastSync: syncs[0] || null, count: syncs.length };
@@ -89,6 +105,6 @@
     return Math.abs(Math.abs(r) - 60) <= 20 ? Math.sign(r) : 0;
   }
 
-  const api = { segments, slope, watchStats, offsetFromTap, previewSync, minuteSlip, DAY, HOUR };
+  const api = { segments, slope, watchStats, offsetFromTap, previewSync, minuteSlip, reserve, isBox, DAY, HOUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Stats = api;
 })(this);

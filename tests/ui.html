@@ -193,6 +193,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     log(qa('#trs .tv').length === 1 && q('#trs .tv').textContent === '+5.4' && q('#trs').scrollWidth <= q('#trs').clientWidth + 1, '日差折線：只有一段時不用滑 ' + [...qa('#trs .tv')].map(t => t.textContent) + ' ' + q('#trs').scrollWidth + '/' + q('#trs').clientWidth);
     q('#cls').click(); W2.openTrend('tsm'); await wait(30); log(!q('#trs'), '日差折線：沒有對時就不畫');
     q('#cls').click();
+    // 上鍊盒（12/29）
+    W2.openRecord('wind', 'prx'); await wait(50);
+    log(qa('.wm button').map(b => b.textContent).join() === '手動,上鍊盒' && !!q('#turns') && !q('#bh'), '上鍊：預設手動、填圈數');
+    qa('.wm button')[1].click(); await wait(30);
+    log(!!q('#bh') && q('#bh').value === '8' && !q('#turns'), '上鍊盒：填小時、預設 8');
+    q('#save').click(); await wait(200);
+    const bx = S.events[S.events.length - 1];
+    log(bx.type === 'wind' && bx.hours === '8' && !bx.turns, '上鍊盒：存成上鍊＋時數');
+    W2.openRecord('wind', 'prx'); await wait(50);
+    log(!!q('#bh') && q('.kv.today').textContent.includes('上鍊盒 8h'), '上鍊盒：下次預設上鍊盒、顯示上次紀錄');
+    q('#cls').click(); W2.openWatch('prx'); await wait(30);
+    log(q('#sheet').textContent.includes('上鍊盒 8h'), '紀錄清單顯示上鍊盒時數');
+    q('#cls').click();
     // 選錯分鐘（12/29）：差將近 60 秒要先點哪一分才能存
     S.events = S.events.filter(e => e.watchId !== 'prx');
     S.events.push({ id: 'ms1', watchId: 'prx', type: 'sync', at: iso(now7 - 3 * 24 * H), offset: '10' }, { id: 'ms2', watchId: 'prx', type: 'sync', at: iso(now7 - 24 * H), offset: '16' });

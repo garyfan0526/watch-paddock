@@ -50,6 +50,17 @@ t('結果畫面預覽日差', () => {
   const p = S.previewSync(ev, t0 + 6 * D, 12.4);
   assert(Math.abs(p.rate - 3.4) < 1e-9); assert.strictEqual(p.prev.o, 2.2);
 });
+t('動力按小時累加', () => {
+  const r = (ev, h, pr = 80) => S.reserve(ev.map(e => Object.assign({}, e, { at: at(t0 + e.h * H) })), t0 + h * H, pr), near = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b);
+  near(r([{ type: 'wind', h: 0 }], 30).left, 50);                          // 沒填圈數＝滿
+  near(r([{ type: 'wind', h: 0, turns: '20' }], 0).left, 40);              // 一半圈數＝一半
+  near(r([{ type: 'wind', h: 0, hours: '8' }], 8).left, 32);               // 上鍊盒 8 小時不會滿
+  near(r([{ type: 'wind', h: 0, hours: '8' }], 4).left, 16);               // 還在轉
+  near(r([{ type: 'wear', h: 0, hours: '1' }], 1).left, 6);                // 只戴 1 小時不再當成滿鍊
+  near(r([{ type: 'wind', h: 0 }, { type: 'wind', h: 10, hours: '20' }], 30).left, 80);   // 補到滿為止
+  const st = r([{ type: 'wind', h: 0, hours: '8' }], 100); near(st.left, 0); near(st.stopAt, t0 + 40 * H);   // 停在用完那一刻
+  near(r([{ type: 'wind', h: 0, hours: '8' }, { type: 'sync', h: 100, offset: 3 }], 104).left, 8);           // 對時代表還在走
+});
 t('選錯分鐘', () => {   // Hamilton 12/16–12/28 的實際數字
   const T = s => Date.parse('2026-12-' + s + ':00+08:00');
   const ev = [{ type: 'set', at: at(T('16T08:02')) }, { type: 'sync', at: at(T('21T12:38')), offset: 13.3 }];

@@ -1,7 +1,7 @@
 // Watch Paddock — 前端主程式
 // 資料：有後端網址＝Apps Script（Google 試算表）；沒有＝本機模式（存在這台裝置的瀏覽器）
 // 網址加 ?demo=1 ＝示範資料（不連後端，看畫面用）
-const APP_V = 34;
+const APP_V = 35;
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzMxqboi9dYmYYPY-ju9KJyyRjxLI1CrC65yZD5EvWJ03PCdKflC2SoSTJUI9Bg1HLE/exec';   // 部署 Apps Script 後把 /exec 網址填在這裡
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -484,12 +484,18 @@ async function save(btn, ev, replace = []) {
 }
 const timeField = (id, label, ms) => `<div class="f full"><div class="lbl">${label}</div><input type="datetime-local" id="${id}" value="${localInput(ms)}"></div>`;
 const readTime = id => { const v = $('#' + id).value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; };
-function bodyWind(wid) {
-  $('#body').innerHTML = lastLine(wid, 'wind', '上鍊', e => e.turns ? ` · ${e.turns} 圈` : '') + `<div class="fg">${timeField('t', '上鍊時間', Date.now())}
-    <div class="f full"><div class="lbl">圈數</div><input id="turns" inputmode="numeric" placeholder="40"></div></div>
+const windInfo = e => Stats.isBox(e) ? `上鍊盒 ${e.hours}h` : e.turns ? `${e.turns} 圈` : '';
+function bodyWind(wid, box) {
+  if (box == null) { const e = evOf(wid).filter(x => x.type === 'wind').sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]; box = !!e && Stats.isBox(e); }   // 預設跟上次一樣
+  $('#body').innerHTML = lastLine(wid, 'wind', '上鍊', e => windInfo(e) ? ` · ${windInfo(e)}` : '') + `<div class="wm"><button data-b="0" class="${box ? '' : 'on'}">手動</button><button data-b="1" class="${box ? 'on' : ''}">上鍊盒</button></div>
+    <div class="fg">${timeField('t', box ? '開始時間' : '上鍊時間', Date.now())}
+    ${box ? '<div class="f full"><div class="lbl">小時</div><input id="bh" inputmode="decimal" value="8"></div>' : '<div class="f full"><div class="lbl">圈數</div><input id="turns" inputmode="numeric" placeholder="40"></div>'}</div>
     <div class="btns"><button class="btn pri" id="save">儲存</button></div>`;
+  document.querySelectorAll('.wm button').forEach(b => b.onclick = () => bodyWind(wid, b.dataset.b === '1'));
   $('#save').onclick = () => { const t = readTime('t'); if (t == null) return toast('時間不對', true);
-    save($('#save'), { id: uid(), watchId: wid, type: 'wind', at: new Date(t).toISOString(), turns: $('#turns').value.replace(/\D/g, '') }); };
+    const h = box ? parseFloat($('#bh').value) : 0;
+    if (box && !(h > 0 && h <= 240)) return toast('時數不對', true);
+    save($('#save'), Object.assign({ id: uid(), watchId: wid, type: 'wind', at: new Date(t).toISOString() }, box ? { hours: String(h) } : { turns: $('#turns').value.replace(/\D/g, '') })); };
 }
 // 今天這支錶已記過的配戴／上鍊（Gary 12/11：記完再點進來要看得到，免得忘記）
 const todayOf = (wid, type) => S.events.filter(e => e.watchId === wid && e.type === type && dayStart(Date.parse(e.at)) === dayStart(Date.now())).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -562,7 +568,7 @@ function openTrend(wid) {
 function openWatch(wid) {
   const w = watchOf(wid);
   const evs = evOf(wid).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const detail = e => e.type === 'sync' ? fmtOffset(+e.offset) + (e.reset === '1' ? ' ↺' : '') : e.type === 'wear' ? e.hours + 'h' : e.type === 'wind' ? (e.turns ? e.turns + ' 圈' : '') : '';
+  const detail = e => e.type === 'sync' ? fmtOffset(+e.offset) + (e.reset === '1' ? ' ↺' : '') : e.type === 'wear' ? e.hours + 'h' : e.type === 'wind' ? windInfo(e) : '';
   openSheet(head(w.name, true) + `<div class="hist">${evs.map(e => `<div class="hi"><div><div class="ty">${TYPE_NAME[e.type] || e.type}</div><div class="d">${fmtWhen(e.at)}</div></div><b>${esc(detail(e))}</b><button class="del" data-id="${e.id}">${I.x}</button></div>`).join('') || '<div class="hi"><span class="d">—</span></div>'}</div>
     <div class="btns"><button class="btn" id="edit">編輯錶款資料</button></div>`);
   bindClose();
